@@ -44,6 +44,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
 .obj.sel{outline:2px solid #fff;outline-offset:3px}
 .obj.near{box-shadow:0 0 0 3px #fff,0 0 18px #fff}
 .rh{position:absolute;right:-6px;bottom:-6px;width:10px;height:10px;background:#fff;border-radius:2px;cursor:nwse-resize}
+.sh{position:absolute;right:-8px;top:-8px;width:13px;height:13px;border-radius:50%;background:#ffd166;border:2px solid #fff;cursor:ns-resize}
 .cone{position:absolute;pointer-events:none;background:linear-gradient(to right,rgba(255,215,90,.32),rgba(255,215,90,0));border-radius:0 40% 40% 0}
 .cone.l{background:linear-gradient(to left,rgba(255,215,90,.32),rgba(255,215,90,0));border-radius:40% 0 0 40%}
 .cone.alert{background:linear-gradient(to right,rgba(255,60,60,.5),rgba(255,60,60,0))}
@@ -195,7 +196,9 @@ function demo(){
       ]},
       {id:'bunker_in',name:'Trong hầm',width:1000,height:520,groundY:460,objects:[
         {id:'exit1',type:'door',name:'Ra chiến hào',x:60,y:370,w:50,h:90,target:'trench',targetX:1845,targetY:'',cond:'',locked:''},
-        {id:'map',type:'hotspot',name:'Bàn bản đồ',x:700,y:390,w:90,h:70,rules:[
+        {id:'ramp1',type:'platform',name:'Dốc',x:300,y:460,w:260,h:14,slope:-100},
+        {id:'loft',type:'platform',name:'Gác',x:560,y:360,w:340,h:14},
+        {id:'map',type:'hotspot',name:'Bàn bản đồ',x:720,y:290,w:90,h:70,rules:[
           {on:'interact',cond:'',fx:'set got_map\nend Bạn đã lấy được bản đồ. Hết demo!'}]},
       ]}
     ]
@@ -253,6 +256,7 @@ function renderScene(){
     const col = o.type==='item' ? (itemDef(o.itemId)?.color || TYPES.item.color) : (o.color || TYPES[o.type].color);
     d.style.setProperty('--c', col);
     d.append(el('span',{className:'lb',textContent:displayName(o)}));
+    applySkew(d, o);
     if (o.type==='guard'){
       const dir = mode==='play' ? S.guards[o.id]?.dir : (o.dir==='right'?1:-1);
       if (dir<0) d.classList.add('l');
@@ -272,6 +276,11 @@ function renderScene(){
       const rh = el('div',{className:'rh'});
       rh.onmousedown = e => startDrag(e,o,true);
       d.append(rh);
+      if (o.type==='platform'){
+        const sh = el('div',{className:'sh',title:'Kéo lên/xuống để chỉnh độ dốc'});
+        sh.onmousedown = e => startSlope(e,o);
+        d.append(sh);
+      }
       d.onmousedown = e => startDrag(e,o,false);
     }
     divs[o.id] = d; box.append(d);
@@ -290,6 +299,25 @@ function placeCone(c, o, gm, dir){
   c.style.cssText = `left:${dir>0?eye:eye-r}px;top:${gm.y-10}px;width:${r}px;height:${o.h+15}px`;
   c.classList.toggle('l', dir<0);
 }
+function applySkew(d, o){
+  if (o.type!=='platform') return;
+  const s = +o.slope || 0;
+  d.style.transformOrigin = '0 0';
+  d.style.transform = s ? `skewY(${Math.atan2(s, o.w)}rad)` : '';
+}
+function startSlope(e,o){
+  if (e.button!==0) return;
+  e.stopPropagation(); e.preventDefault();
+  select(o.id);
+  const sy = e.clientY, s0 = +o.slope || 0, d = divs[o.id];
+  const mv = ev => {
+    o.slope = snap(s0 + ev.clientY - sy, ev.altKey);
+    applySkew(d, o);
+    const si = $('#slopeIn'); if (si) si.value = o.slope;
+  };
+  const up = () => { removeEventListener('mousemove',mv); removeEventListener('mouseup',up); save(); };
+  addEventListener('mousemove',mv); addEventListener('mouseup',up);
+}
 function startDrag(e,o,resize){
   if (e.button!==0) return;
   e.stopPropagation(); e.preventDefault();
@@ -297,7 +325,7 @@ function startDrag(e,o,resize){
   const sx=e.clientX, sy=e.clientY, ox=o.x, oy=o.y, ow=o.w, oh=o.h, d=divs[o.id];
   const mv = ev => {
     const dx=ev.clientX-sx, dy=ev.clientY-sy, f=ev.altKey;
-    if (resize){ o.w=Math.max(10,snap(ow+dx,f)); o.h=Math.max(6,snap(oh+dy,f)); d.style.width=o.w+'px'; d.style.height=o.h+'px'; }
+    if (resize){ o.w=Math.max(10,snap(ow+dx,f)); o.h=Math.max(6,snap(oh+dy,f)); d.style.width=o.w+'px'; d.style.height=o.h+'px'; applySkew(d,o); }
     else { o.x=snap(ox+dx,f); o.y=snap(oy+dy,f); d.style.left=o.x+'px'; d.style.top=o.y+'px'; }
     if (o.type==='guard'){ const c=$('#cone-'+o.id); if(c) placeCone(c,o,o,o.dir==='right'?1:-1); }
     const g = $('#geo'); if (g){ const ins=g.querySelectorAll('input'); [o.x,o.y,o.w,o.h].forEach((v,i)=>ins[i].value=v); }
@@ -348,7 +376,7 @@ function renderPanel(){
 }
 
 const TYPE_HELP = {
-  platform:'Mặt trên là sàn đi được. Đi bên dưới thoải mái. Đi ra khỏi mép thì rơi xuống.',
+  platform:'Mặt trên là sàn đi được, có thể làm dốc. Đi bên dưới thoải mái. Đi ra khỏi mép thì rơi xuống.',
   ladder:'Đứng trong vùng thang bấm W/S để leo. Đầu trên nên đặt ngang một sàn.',
   blocker:'Chặn đường ở mọi chiều cao mà nó che. Mặt trên đứng được.',
   lowceil:'Chặn người đứng, người cúi (cao 30) chui qua được. Mặc định đáy cách mặt đất 36.',
@@ -373,6 +401,10 @@ function renderObj(pn, o){
   pn.append(row('X · Y · Rộng · Cao', geo));
   if (o.type!=='item' && o.type!=='player') pn.append(row('Màu', inp(o.color || TYPES[o.type].color, v => o.color=v, 'color')));
 
+  if (o.type==='platform'){
+    pn.append(row('Độ dốc (px)', inp(o.slope||0, v => o.slope=v, 'number', {id:'slopeIn'})));
+    pn.append(note('Đầu phải cao hơn đầu trái bao nhiêu px: số <b>âm</b> = dốc lên về bên phải, số <b>dương</b> = dốc xuống. Hoặc kéo chấm vàng ở đầu phải.'));
+  }
   if (o.type==='item') pn.append(row('Vật phẩm', sel(itemOpts('—'), o.itemId||'', v => o.itemId=v)));
   if (o.type==='door'){
     pn.append(H('Cửa'));
@@ -493,7 +525,7 @@ function renameItem(oldId, newId){
 }
 
 // ================= THAO TÁC KHI DỰNG =================
-function addObj(type){
+function addObj(type, extra){
   const sc = sceneById(cur), t = TYPES[type], v = $('#view');
   const x = snap(Math.min(sc.width-t.w, Math.max(0, v.scrollLeft + v.clientWidth/2 - 40)));
   const o = {id:uid(type), type, x, y: sc.groundY - t.h, w:t.w, h:t.h};
@@ -505,6 +537,7 @@ function addObj(type){
   if (type==='lowceil') o.y = sc.groundY - 36 - t.h;
   if (type==='trigger') o.by = 'player';
   if (type==='guard') Object.assign(o,{dir:'left',range:300,hear:400,speed:60,wait:1.5,patrolA:'',patrolB:'',watchIf:''});
+  if (extra) Object.assign(o, extra);
   sc.objects.push(o); save(); renderScene(); select(o.id);
 }
 function delSel(){
@@ -695,17 +728,36 @@ function say0(t){ bubble('player','say',t); log('💬 '+t); }
 function solids(exclude){
   return sceneObjs().filter(o => SOLID.includes(o.type) && o.id!==exclude && isVis(o)).map(o => ({o, ...geom(o), w:o.w, h:o.h}));
 }
+// mặt đi được: y1 ở mép trái, y2 ở mép phải (sàn dốc có y1 ≠ y2)
 function surfaces(exclude){
-  const sc = scene(), arr = [{x1:0, x2:sc.width, y:sc.groundY, id:'_ground'}];
+  const sc = scene(), arr = [{x1:0, x2:sc.width, y1:sc.groundY, y2:sc.groundY, id:'_ground'}];
   for (const o of sceneObjs()){
     if (o.id===exclude || !isVis(o) || !['platform','crate','blocker','lowceil'].includes(o.type)) continue;
-    const g = geom(o); arr.push({x1:g.x, x2:g.x+o.w, y:g.y, id:o.id});
+    const g = geom(o), dy = o.type==='platform' ? (+o.slope || 0) : 0;
+    arr.push({x1:g.x, x2:g.x+o.w, y1:g.y, y2:g.y+dy, id:o.id});
   }
   return arr;
 }
-const supportAt = (x, y, exclude) => surfaces(exclude).find(s => x>=s.x1 && x<=s.x2 && Math.abs(s.y-y)<=2);
+const surfY = (s, x) => s.x2===s.x1 ? s.y1 : s.y1 + (s.y2-s.y1) * (x-s.x1) / (s.x2-s.x1);
+const supportAt = (x, y, exclude) => surfaces(exclude).find(s => x>=s.x1 && x<=s.x2 && Math.abs(surfY(s,x)-y)<=2);
 function landOn(x, from, to, exclude){
-  return surfaces(exclude).filter(s => x>=s.x1 && x<=s.x2 && s.y>=from-0.5 && s.y<=to).sort((a,b)=>a.y-b.y)[0];
+  let best = null;
+  for (const s of surfaces(exclude)){
+    if (x<s.x1 || x>s.x2) continue;
+    const y = surfY(s, x);
+    if (y>=from-0.5 && y<=to && (!best || y<best.y)) best = {y, id:s.id};
+  }
+  return best;
+}
+// đang đứng trên mặt nào đó và đi ngang dx: trả về độ cao chân mới để bám theo dốc (null = hụt chân)
+function follow(x, y, dx, exclude){
+  const win = Math.abs(dx)*3 + 2; let best = null;
+  for (const s of surfaces(exclude)){
+    if (x<s.x1 || x>s.x2) continue;
+    const sy = surfY(s, x);
+    if (sy>=y-win && sy<=y+win && (best===null || sy<best)) best = sy;
+  }
+  return best;
 }
 function surfaceBelow(x, y){ const s = landOn(x, y, 1e9); return s ? s.y : scene().groundY; }
 function sweep(x1, x2, dx, top, bottom, exclude){
@@ -736,12 +788,13 @@ function findClimb(){
   if (S.crouch || S.grab || S.ladder) return null;
   let best = null;
   for (const s of surfaces()){
-    if (s.y >= S.py-8 || s.y < S.py-CLIMB || s.x2-s.x1 < PW*2) continue;
+    if (s.x2-s.x1 < PW*2) continue;
     const reach = S.dir>0 ? (s.x1 <= S.px+PW+20 && s.x2 >= S.px) : (s.x2 >= S.px-PW-20 && s.x1 <= S.px);
     if (!reach) continue;
-    const nx = Math.min(Math.max(S.px, s.x1+PW), s.x2-PW);
-    if (!boxFree(nx, s.y-STAND, s.y)) continue;
-    if (!best || s.y > best.s.y) best = {s, nx};
+    const nx = Math.min(Math.max(S.px, s.x1+PW), s.x2-PW), y = surfY(s, nx);
+    if (y >= S.py-8 || y < S.py-CLIMB) continue;
+    if (!boxFree(nx, y-STAND, y)) continue;
+    if (!best || y > best.y) best = {y, nx};
   }
   return best;
 }
@@ -750,7 +803,7 @@ function crateAdj(){
   for (const o of sceneObjs()){
     if (o.type!=='crate' || !isVis(o)) continue;
     const g = geom(o);
-    if (Math.abs(g.y+o.h - S.py) > 4) continue;
+    if (Math.abs(g.y+o.h - S.py) > 20) continue;
     if (S.px+PW >= g.x-14 && S.px+PW <= g.x+2) return o;
     if (S.px-PW <= g.x+o.w+14 && S.px-PW >= g.x+o.w-2) return o;
   }
@@ -895,12 +948,18 @@ function step(dt){
         const dc = sweep(g.x, g.x+C.w, dx, g.y, g.y+C.h, C.id);
         const dp = sweep(S.px-PW, S.px+PW, dx, S.py-STAND, S.py, C.id);
         dx = dir>0 ? Math.min(dc,dp) : Math.max(dc,dp);
-        S.pos[C.id] = {x:g.x+dx, y:g.y}; S.px += dx;
+        let ny = g.y;
+        if (dx){ const f = follow(g.x+dx+C.w/2, g.y+C.h, dx, C.id); if (f!==null) ny = f - C.h; }
+        S.pos[C.id] = {x:g.x+dx, y:ny};
+        if (dx){ S.px += dx; const f = follow(S.px, S.py, dx, C.id); if (f!==null) S.py = f; }
         S.dir = (g.x+C.w/2) > S.px ? 1 : -1;
-        if (!supportAt(g.x+dx+C.w/2, g.y+C.h, C.id)) S.grab = null;
+        if (!supportAt(g.x+dx+C.w/2, ny+C.h, C.id)) S.grab = null;
       } else if (dir){
         S.dir = dir;
-        S.px += sweep(S.px-PW, S.px+PW, dir*(S.crouch?110:240)*dt, S.py-playerH(), S.py, null);
+        const onGround = !!supportAt(S.px, S.py);
+        const dx = sweep(S.px-PW, S.px+PW, dir*(S.crouch?110:240)*dt, S.py-playerH(), S.py, null);
+        S.px += dx;
+        if (onGround && dx){ const f = follow(S.px, S.py, dx); if (f!==null) S.py = f; }
       }
     }
   }
@@ -1093,6 +1152,11 @@ function renderSceneSel(){
 Object.entries(TYPES).forEach(([k,t]) => {
   const b = el('button',{textContent:t.label,className:'pal'}); b.style.borderLeft = '4px solid '+t.color;
   b.onclick = () => addObj(k); $('#palette').append(b);
+  if (k==='platform'){
+    const r = el('button',{textContent:'Dốc',className:'pal',title:'Sàn nghiêng, chân dốc chạm mặt đất'}); r.style.borderLeft = '4px solid '+t.color;
+    r.onclick = () => addObj('platform', {name:'Dốc', w:240, slope:-120, y:sceneById(cur).groundY});
+    $('#palette').append(r);
+  }
 });
 function renderAll(){
   document.body.classList.toggle('play', mode==='play');
@@ -1142,7 +1206,7 @@ addEventListener('keydown', e => {
     if (e.repeat || S.caught || $('#endov').style.display==='flex') return;
     if ((k==='w'||k==='arrowup') && !S.ladder && !ladderAvail(true)){
       if (S.crouch) setCrouch(false);
-      else { const c = findClimb(); if (c){ S.px = c.nx; S.py = c.s.y; S.vy = 0; log('⤴ trèo lên'); } }
+      else { const c = findClimb(); if (c){ S.px = c.nx; S.py = c.y; S.vy = 0; log('⤴ trèo lên'); } }
     }
     if ((k==='s'||k==='arrowdown') && !S.ladder && !ladderAvail(false)) setCrouch(true);
     if (k==='c') setCrouch(!S.crouch);

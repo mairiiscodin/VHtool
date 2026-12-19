@@ -54,7 +54,8 @@ Lần đầu mở, tool có sẵn một **màn demo** dùng tất cả cơ chế
 | **Điểm tương tác** | Vật để bấm E: công tắc, bàn, cần gạt, máy móc… |
 | **NPC** | Nhân vật để nói chuyện, đổi đồ |
 | **Cửa / lối đi** | Chuyển sang scene khác. Có điều kiện mở và câu thoại khi bị khoá |
-| **Sàn tầng trên** | Mặt trên đi được. Đi bên dưới thoải mái. Đi ra khỏi mép thì rơi xuống |
+| **Sàn tầng trên** | Mặt trên đi được, có thể làm dốc. Đi bên dưới thoải mái. Đi ra khỏi mép thì rơi xuống |
+| **Dốc** | Sàn nghiêng có sẵn, chân dốc chạm mặt đất |
 | **Thang** | Leo lên xuống giữa các tầng. Đầu trên đặt ngang mặt sàn |
 | **Vật cản** | Tường, rào, đống đổ nát. Chặn đường đi, mặt trên đứng được |
 | **Trần thấp** | Người đứng không qua được, phải cúi để chui qua |
@@ -186,6 +187,7 @@ Khối **Vùng kích hoạt** đặt trên sàn, **Ai kích hoạt** = Vật n�
 
 ### Nhiều tầng trong một scene
 - Đặt **Sàn tầng trên** ở độ cao mong muốn, đặt **Thang** sao cho đầu trên ngang mặt sàn và đầu dưới chạm mặt đất (hoặc sàn bên dưới).
+- **Sàn dốc**: chọn một sàn rồi kéo **chấm vàng** ở đầu phải lên/xuống, hoặc nhập **Độ dốc (px)** ở panel: số âm thì đầu phải cao hơn (dốc lên về bên phải), số dương thì dốc xuống. Nút **Dốc** trên thanh Thêm tạo sẵn một con dốc có chân chạm đất. Người chơi và thùng đi theo mặt dốc. Đi dưới mặt đất chui qua gầm dốc được, chỉ bước lên dốc từ phía chân dốc.
 - Người chơi trèo được lên chỗ cao **tối đa 80px** (bậc, thùng, mép tường) bằng W. Cao hơn thì phải có thang hoặc kê thùng.
 - Đi ra khỏi mép sàn thì rơi xuống.
 - Cửa sang scene khác có thể đặt ở tầng trên: điền **Y chân đến** để người chơi xuất hiện đúng tầng.
