@@ -2,26 +2,65 @@ function renderSceneSel(){
   const s = $('#sceneSel'); s.innerHTML='';
   P.scenes.forEach(sc => s.append(el('option',{value:sc.id,textContent:sc.name,selected:sc.id===cur})));
 }
-Object.entries(TYPES).forEach(([k,t]) => {
-  const b = el('button',{textContent:t.label,className:'pal',title:t.label}); b.style.borderLeft = '4px solid '+t.color;
-  b.onclick=()=>addObj(k);b.draggable=true;b.ondragstart=e=>{if(mode!=='edit'){e.preventDefault();return;}e.dataTransfer.setData('application/x-ripple-object',k);e.dataTransfer.effectAllowed='copy';};$('#palette').append(b);
-  if (k==='platform'){
-    const r = el('button',{textContent:'Dốc',className:'pal',title:'Sàn nghiêng, chân dốc chạm mặt đất'}); r.style.borderLeft = '4px solid '+t.color;
-    r.onclick = () => addObj('platform', {name:'Dốc', w:240, slope:-120});
-    $('#palette').append(r);
+const prefabGlyphs={player:'♙',partner:'♟',dogpost:'◆',item:'◇',hotspot:'◎',npc:'●',
+  door:'⇥',platform:'▬',ladder:'≡',blocker:'■',lowceil:'▔',crate:'▣',cover:'◒',
+  guard:'◈',trigger:'⌗',label:'T'};
+function renderPrefabDock(){
+  const host=$('#palette');
+  const category=$('#paletteCategory').value;
+  const query=$('#paletteSearch').value.trim().toLocaleLowerCase();
+  const typeEntries=Object.entries(TYPES).map(([type,def])=>({type,label:def.label,key:type}));
+  typeEntries.splice(typeEntries.findIndex(entry=>entry.type==='platform')+1,0,{type:'platform',label:'Dốc',key:'ramp'});
+  const savedEntries=(P.prefabs||[]).map(prefab=>({type:prefab.object.type,label:prefab.name,prefab:'saved:'+prefab.id}));
+  const entries=category==='saved'?savedEntries:category==='built-in'?typeEntries:[...typeEntries,...savedEntries];
+  host.replaceChildren();
+  for(const {type,label,key,prefab} of entries){
+    if(query&&!(label+' '+type+' '+(prefab||key)).toLocaleLowerCase().includes(query))continue;
+    const glyph=el('span',{className:'prefabGlyph'});
+    glyph.dataset.glyph=key==='ramp'?'◢':prefabGlyphs[type];
+    glyph.setAttribute('aria-hidden','true');
+    glyph.style.setProperty('--prefab-color',TYPES[type].color);
+    const card=el('button',{type:'button',className:'pal',title:label,disabled:mode!=='edit',
+      draggable:mode==='edit',
+      onclick:()=>placePaletteObject(key,prefab)
+    },glyph,el('span',{textContent:label}));
+    if(prefab) card.dataset.prefab=prefab;
+    card.ondragstart=e=>{
+      if(mode!=='edit'){e.preventDefault();return;}
+      if(key)e.dataTransfer.setData('application/x-ripple-object',key);
+      if(prefab)e.dataTransfer.setData('application/x-puzzle-prefab',prefab);
+      else if(PREFAB_TYPES.includes(type))e.dataTransfer.setData('application/x-puzzle-prefab','type:'+(key==='ramp'?key:type));
+      e.dataTransfer.effectAllowed='copy';
+    };
+    host.append(card);
   }
-});
+  $('#prefabEmpty').hidden=!!host.childElementCount;
+}
+function placePaletteObject(key,prefab,at,free){
+  if(mode!=='edit')return;
+  if(key==='ramp')return addObj('platform',{name:'Dốc',w:240,slope:-120},at,free);
+  if(Object.hasOwn(TYPES,key))return addObj(key,undefined,at,free);
+  const source=prefabTemplate(P,prefab);
+  if(!source)return;
+  const {id, x, y, ...object}=structuredClone(source);
+  const center=at||camera;
+  return addObj(object.type,{...object,x:snap(center.x-object.w/2,free),y:snap(center.y-object.h/2,free)},at,free);
+}
 function renderAll(){
   if(mode==='edit'&&!selId){selection.clear();selectionPrimary=null;}
   document.body.classList.toggle('play', mode==='play');
   document.body.classList.toggle('edit', mode==='edit');
   $('#bEdit').classList.toggle('on', mode==='edit'); $('#bPlay').classList.toggle('on', mode==='play');
+  $('#bEdit').setAttribute('aria-pressed',String(mode==='edit'));
+  $('#bPlay').setAttribute('aria-pressed',String(mode==='play'));
+  $('#playControl').textContent=mode==='edit'?'▶ Chơi thử':'■ Dừng';
   $('#bRestart').style.display = $('#trigWrap').style.display = mode==='play' ? '' : 'none';
   document.querySelectorAll('.pal, #bAddScene, #bDelScene, #sceneSel, #bUndo, #bImport, #bDemo, #bNew').forEach(b => b.disabled = mode==='play');
-  renderSceneSel();if(mode==='edit'&&cameraScene!==cur)restoreEditorCamera();renderScene(); renderPanel(); renderHud();renderContext();applyCamera();updateToolUI();
+  renderSceneSel();measureViewport();if(mode==='edit'&&cameraScene!==cur)restoreEditorCamera();renderScene();renderPanel();renderHud();renderContext();renderPrefabDock();updateViewportSize();updateToolUI();
 }
 $('#bEdit').onclick = () => mode==='play' && stopPlay();
-$('#bPlay').onclick = () => startPlay();
+$('#bPlay').onclick = () => mode==='edit' && startPlay();
+$('#playControl').onclick=()=>mode==='edit'?startPlay():stopPlay();
 $('#bRestart').onclick = $('#endBtn').onclick = () => startPlay();
 $('#endEdit').onclick = () => stopPlay();
 $('#showTrig').onchange = e => { showTrig = e.target.checked; renderScene(); };
@@ -117,9 +156,39 @@ $('#toolPlatform').onclick=()=>setEditorTool('platform');
 for(const [type,def] of Object.entries(TYPES))$('#objType').append(el('option',{value:type,textContent:def.label}));
 $('#objType').onchange=renderHierarchy;
 $('#objSearch').oninput=e=>{filterText=e.target.value;renderHierarchy();};
-$('#paletteSearch').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('.pal').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(q));};
+$('#paletteSearch').oninput=renderPrefabDock;
+$('#paletteCategory').onchange=renderPrefabDock;
 $('#view').addEventListener('wheel',e=>{e.preventDefault();if(cameraGesture)return;const q=viewLocal(e);mouseScreen=q;if(mode==='play'){if(S.zoomCue)S.zoomCue.target=zoom=Math.max(.15,Math.min(3,zoom*Math.exp(-e.deltaY*.0018)));else zoom=Math.max(.15,Math.min(3,zoom*Math.exp(-e.deltaY*.0018)));applyCamera();return;}setZoom(zoom*Math.exp(-Math.max(-240,Math.min(240,e.deltaY))*.0018),q.x,q.y);},{passive:false});
 function updateViewportSize(){measureViewport();applyCamera();}
+function bindDockGrip(id,area,property,horizontal,sign,min,max){
+  const grip=$(id), dock=$('#workspace');
+  const resize=(size,delta)=>{
+    const layout=dock.getBoundingClientRect();
+    const other=horizontal?$(area==='#toolbox'?'#inspectorDock':'#toolbox').getBoundingClientRect().width:0;
+    const cap=Math.min(max,horizontal?layout.width-other-250:layout.height*.48);
+    dock.style.setProperty(property,clamp(size+sign*delta,min,Math.max(min,cap))+'px');
+    updateViewportSize();
+  };
+  const size=()=>{const bounds=$(area).getBoundingClientRect();return horizontal?bounds.width:bounds.height;};
+  grip.onpointerdown=e=>{
+    if(e.button!==0)return;
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    const start=horizontal?e.clientX:e.clientY, initial=size();
+    const move=event=>resize(initial,(horizontal?event.clientX:event.clientY)-start);
+    grip.addEventListener('pointermove',move);
+    grip.addEventListener('lostpointercapture',()=>grip.removeEventListener('pointermove',move),{once:true});
+  };
+  grip.onkeydown=e=>{
+    const delta=(horizontal?{ArrowLeft:-12,ArrowRight:12}:{ArrowUp:-12,ArrowDown:12})[e.key];
+    if(!delta)return;
+    e.preventDefault();e.stopPropagation();resize(size(),delta);
+  };
+  grip.ondblclick=()=>{dock.style.removeProperty(property);updateViewportSize();};
+}
+bindDockGrip('#hierarchyGrip','#toolbox','--hierarchy-width',true,1,128,420);
+bindDockGrip('#inspectorGrip','#inspectorDock','--inspector-width',true,-1,220,530);
+bindDockGrip('#prefabGrip','#prefabDock','--prefab-height',false,-1,110,360);
 addEventListener('resize',updateViewportSize);
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(updateViewportSize).observe($('#view'));
 renderAll();

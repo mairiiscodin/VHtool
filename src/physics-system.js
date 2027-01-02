@@ -3,7 +3,7 @@ function solids(exclude){
 }
 // mặt đi được: y1 ở mép trái, y2 ở mép phải (sàn dốc có y1 ≠ y2)
 function surfaces(exclude){
-  const sc = scene(), arr = sc.groundMode==='platforms'?[]:[{x1:-Infinity,x2:Infinity,y1:sc.groundY,y2:sc.groundY,id:'_ground'}];
+  const arr = [];
   for (const o of sceneObjs()){
     if (o.id===exclude || !isVis(o) || !['platform','crate','blocker','lowceil'].includes(o.type)) continue;
     const g = geom(o), dy = o.type==='platform' ? (+o.slope || 0) : 0;

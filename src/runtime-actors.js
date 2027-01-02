@@ -24,7 +24,7 @@ function updateDog(dt){
   if(d.target&&(!o||!isVis(o))){d.mode='follow';d.target=null;}
   const target=d.mode==='send'&&o?o.x+o.w/2:S.px-S.dir*42;
   const dist=target-d.x, dx=Math.sign(dist)*Math.min(Math.abs(dist),185*dt);
-  let moved=sweep(d.x-17,d.x+17,dx,d.y-24,d.y,null);const floor=follow(d.x+moved,d.y,moved);if(scene().groundMode==='platforms'&&floor===null)moved=0;else if(floor!==null)d.y=floor;d.x+=moved;
+  let moved=sweep(d.x-17,d.x+17,dx,d.y-24,d.y,null);const floor=follow(d.x+moved,d.y,moved);if(floor===null)moved=0;else d.y=floor;d.x+=moved;
   if(d.mode==='send'&&o&&Math.abs(target-d.x)<3){d.mode='hold';d.stuck=0;runRule(o,'dog');}
   else if(d.mode==='send'&&Math.abs(moved)<.1){d.stuck+=dt;if(d.stuck>1){d.target=null;d.mode='follow';say0('Chó bị chặn đường. Dọn vật cản rồi thử lại.');}}else d.stuck=0;
 }

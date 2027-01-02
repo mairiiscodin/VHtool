@@ -4,6 +4,7 @@ function exec(fx, self){
     const t = line.trim(); if (!t || t.startsWith('#')) continue;
     const [cmd, ...rest] = t.split(/\s+/); const arg = rest.join(' ');
     switch (cmd.toLowerCase()){
+      case 'create': createFromPrefab(readCreate(t.slice(cmd.length).trim()),self); break;
       case 'say': case 'pic': {
         let tg = cmd.toLowerCase()==='say' ? 'player' : (self?.id || 'player'), txt = arg;
         const m = arg.match(/^@(\S+)\s*(.*)$/); if (m){ tg = m[1]; txt = m[2]; }

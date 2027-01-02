@@ -7,13 +7,15 @@ function cond(str){
     return neg ? !v : v;
   });
 }
-function isVis(o){ if (Object.hasOwn(S.vis,o.id)) return S.vis[o.id]; return o.showIf ? cond(o.showIf) : true; }
+function isVis(o){ if (Object.hasOwn(S.vis,o.id)) return S.vis[o.id]; return !o.startHidden && cond(o.showIf); }
 function log(msg, warn){ S.log.unshift({msg,warn}); if (S.log.length>200) S.log.pop(); S.logDirty=true; }
 const heldItem = () => P.singleItem ? S.inv[0] : S.sel;
 const playerH = () => S.crouch ? CROUCH : STAND;
 function startPos(sid){
   const sc = sceneById(sid), p = sc?.objects.find(o=>o.type==='player');
-  return p ? {x:p.x+p.w/2, y:p.y+p.h} : {x:60, y:sc?.groundY ?? 400};
+  if(p)return {x:p.x+p.w/2,y:p.y+p.h};
+  const floor=sc?.objects.find(o=>o.type==='platform'&&!o.startHidden&&!o.showIf);
+  return floor?{x:floor.x+floor.w/2,y:floor.y+(Number(floor.slope)||0)/2}:{x:60,y:0};
 }
 function transient(){
   return {
@@ -64,7 +66,7 @@ function goto(sid, x, y){
   S.scene = sid;
   zoom=scene().playZoom??1;
   S.px = num(x) ? +x : sp.x;
-  S.py = num(y) ? +y : (num(x)&&sceneById(sid).groundMode!=='platforms' ? sceneById(sid).groundY : sp.y);cameraSnap=true;
+  S.py = num(y) ? +y : sp.y;cameraSnap=true;
   initActors(); initGuards(); S.needCP = true;
   log('🚪 → '+sceneById(sid).name);return true;
 }

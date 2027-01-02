@@ -5,6 +5,7 @@
   "editor-camera",
   "gameplay-camera",
   "hierarchy",
+  "action-blocks",
   "runtime-actors",
   "persistence-history",
   "scene-rendering",

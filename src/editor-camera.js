@@ -22,11 +22,9 @@ function applyCamera(){
   v.style.setProperty('--major-x',mod(origin.x,major)+'px');v.style.setProperty('--major-y',mod(origin.y,major)+'px');
   $('#worldAxisX').style.top=origin.y+'px';$('#worldAxisY').style.left=origin.x+'px';
   const originLabel=$('#originLabel');originLabel.style.left=(origin.x+5)+'px';originLabel.style.top=(origin.y+4)+'px';
-  const sc=scene(),g=$('#worldGround'),gy=worldToScreen(0,sc.groundY).y;
-  g.hidden=sc.groundMode==='platforms'||gy>h;g.style.top=Math.max(0,gy)+'px';g.style.borderTopStyle=gy<0?'none':'solid';
   const pos=mouseScreen?screenToWorld(mouseScreen.x,mouseScreen.y):camera;
   $('#worldCoords').textContent='X '+Math.round(pos.x)+' · Y '+Math.round(pos.y);
-  $('#worldMode').textContent=(sc.groundMode==='platforms'?'Platform tường minh':'Mặt đất vô hạn')+' · Grid '+unit;
+  $('#worldMode').textContent='Platform · Grid '+unit;
   $('#zoomText').textContent=zoom<.1?(zoom*100).toFixed(1)+'%':Math.round(zoom*100)+'%';
 }
 function setZoom(value,sx,sy){

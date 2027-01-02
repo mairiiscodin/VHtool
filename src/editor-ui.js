@@ -1,7 +1,12 @@
 // Scene gestures run on the full viewport (not on a bounded scene element).
 $('#view').addEventListener('contextmenu',e=>e.preventDefault());
 $('#view').addEventListener('dragover',e=>{if(mode==='edit'){e.preventDefault();e.dataTransfer.dropEffect='copy';}});
-$('#view').addEventListener('drop',e=>{if(mode!=='edit')return;e.preventDefault();const t=e.dataTransfer.getData('application/x-ripple-object');if(Object.hasOwn(TYPES,t))addObj(t,undefined,eventWorld(e),e.altKey);});
+$('#view').addEventListener('drop',e=>{
+  if(mode!=='edit')return;
+  e.preventDefault();
+  placePaletteObject(e.dataTransfer.getData('application/x-ripple-object'),
+    e.dataTransfer.getData('application/x-puzzle-prefab'),eventWorld(e),e.altKey);
+});
 $('#view').addEventListener('mousedown',e=>{
 
   if(mode==='play'){
@@ -70,8 +75,10 @@ const itemOpts = first => [['',first],...P.items.map(i=>[i.id,i.name+' ('+i.id+'
 
 function renderPanel(){
   const pn = $('#panel'); pn.innerHTML = '';
-  if (mode==='play') return renderDebug(pn);
   const o = selId && objById(selId);
+  $('#inspectorTitle').textContent=mode==='play'?'Debug':'Inspector';
+  $('#inspectorSelection').textContent=mode==='play'?scene().name:o?displayName(o):'Dự án & Scene';
+  if (mode==='play') return renderDebug(pn);
   if(o){renderSelectionActions(pn);return renderObj(pn,o);}
   renderSceneProps(pn);
 }
@@ -113,6 +120,7 @@ function renderObj(pn, o){
   if (o.type==='platform'){
     pn.append(row('Độ dốc (px)', inp(o.slope||0, v => o.slope=v, 'number', {id:'slopeIn',disabled:!!o.editorLocked})));
     pn.append(note('Đầu phải cao hơn đầu trái bao nhiêu px: số <b>âm</b> = dốc lên về bên phải, số <b>dương</b> = dốc xuống. Hoặc kéo chấm vàng ở đầu phải.'));
+    pn.append(el('button',{textContent:'Cắt hố…',disabled:!!o.editorLocked||o.w<18,onclick:()=>showPlatformCut(o)}));
   }
   if (!NOT_NEAR.includes(o.type)){
     pn.append(row('Tầm tương tác (px)', inp(o.interactRange ?? RANGE, v => o.interactRange=v, 'number', {min:0})));
@@ -152,6 +160,8 @@ function renderObj(pn, o){
     pn.append(row('Hình', inp(o.nearPic, v => o.nearPic=v, 'text', {placeholder:'vd: bread + ?'})));
     pn.append(row('Hiện khi', inp(o.nearPicIf, v => o.nearPicIf=v, 'text', {placeholder:'trống = luôn hiện'})));
   }
+  if (!['partner','player'].includes(o.type))
+    pn.append(row('Ẩn khi bắt đầu chơi',chk(o.startHidden,v=>o.startHidden=v)));
   if (!['partner','player','label'].includes(o.type))
     pn.append(row('Tồn tại khi', inp(o.showIf, v => o.showIf=v, 'text', {placeholder:'trống = luôn có'})));
 
@@ -163,6 +173,7 @@ function renderObj(pn, o){
     pn.append(el('button',{textContent:'＋ Thêm luật', onclick:()=>{ o.rules.push({on:onOpts(o.type)[0],cond:'',fx:''}); save(); renderPanel(); }}));
   }
   pn.append(H('Thao tác'));
+  if(PREFAB_TYPES.includes(o.type))pn.append(el('button',{textContent:'Lưu object thành prefab',onclick:()=>savePrefab(o)}),' ');
   pn.append(el('button',{textContent:'⧉ Nhân bản (Ctrl+D)',onclick:duplicate}), ' ',
             el('button',{textContent:'🗑 Xoá (Del)',onclick:delSel}));
   pn.append(cheat());
@@ -177,30 +188,11 @@ function ruleBox(o, r, idx){
   if (r.on==='use') b.append(sel(itemOpts('— vật phẩm —'), r.item||'', v => r.item=v));
   if (r.on==='hit') b.append(sel(itemOpts('— vật ném bất kỳ —'), r.item||'', v => r.item=v));
   b.append(inp(r.cond, v => r.cond=v, 'text', {placeholder:'điều kiện, vd: !soldier_fed has:key'}));
-  const ta = el('textarea',{rows:3,value:r.fx||'',placeholder:'mỗi dòng một lệnh, vd:\nsay Xin chào\npic bread + ?\nset door_open'});
-  ta.oninput = () => { r.fx = ta.value; save(); };
-  b.append(ta);
+  b.append(renderActions(r));
   return b;
 }
 function cheat(){
-  return note(`
-  <h3>Cú pháp</h3>
-  <b>Điều kiện</b> (cách nhau bởi dấu cách, tất cả phải đúng):<br>
-  <code>flag</code> · <code>!flag</code> · <code>has:item</code> · <code>!has:item</code> · <code>role:tech</code> · <code>role:runner</code><br>
-  <b>Lệnh</b> (mỗi dòng một lệnh):<br>
-  <code>say [@id] Câu thoại</code> bong bóng chữ (mặc định trên đầu người chơi)<br>
-  <code>pic [@id] bread + ?</code> bong bóng hình (mặc định trên chính object). Mỗi phần cách nhau bởi <code>+</code> là một ô hình: id/tên vật phẩm thì vẽ ô vật phẩm, chữ khác (<code>?</code> <code>!</code> <code>đói</code>…) thì vẽ ô chữ<br>
-  <code>objective [giây] Nội dung</code> · <code>objectivepic [giây] item + ?</code> · <code>objective</code> để ẩn<br>
-  <code>zoom tỉ-lệ [tốc-độ] [x] [y]</code> mặc định theo người chơi · <code>zoom 1</code> trở về bình thường<br>
-  <code>sound chime</code> phát tiếng báo · <code>sound tap</code> phát tiếng gõ<br>
-  <code>cutscene giây [Nội dung]</code> tạm dừng điều khiển, có thể dùng cùng <code>zoom</code> và <code>sound</code><br>
-  <code>set flag</code> / <code>unset flag</code><br>
-  <code>give item</code> / <code>take item</code><br>
-  <code>hide</code> ẩn chính nó · <code>hide id</code> / <code>show id</code><br>
-  <code>goto sceneId [x] [y]</code> chuyển scene<br>
-  <code>checkpoint</code> lưu điểm hồi sinh · <code>noise</code> tạo tiếng động tại object<br>
-  <code>end Nội dung</code> kết thúc màn chơi<br>
-  <b>Dựng:</b> kéo để di chuyển, góc phải dưới để đổi kích thước, Alt tắt bám lưới, Del xoá, Ctrl+D nhân bản, Ctrl+Z hoàn tác, Ctrl+Y làm lại. Mũi tên dịch theo lưới, Shift + mũi tên dịch 1px.`);
+  return note('Dùng <b>Thêm hành động</b> hoặc kéo prefab vào luật. Kéo tay nắm để đổi thứ tự. Điều kiện có thể dùng flag, !flag, has:item và role:tech.');
 }
 function renderSceneProps(pn){
   const sc = sceneById(cur);
@@ -212,12 +204,8 @@ function renderSceneProps(pn){
   pn.append(row('Tên', inp(sc.name, v => { sc.name=v; renderSceneSel(); })));
   const bounds=worldBounds(sc);
   pn.append(note('World không giới hạn khung X/Y. Phạm vi nội dung: '+Math.round(bounds.maxX-bounds.minX)+' × '+Math.round(bounds.maxY-bounds.minY)+' px. X âm ở trái, Y âm ở trên.'));
-  pn.append(row('Địa hình',sel([['auto','Auto Ground · Mặt đất phẳng'],['platforms','Custom Terrain · Sàn tự dựng']],sc.groundMode||'auto',v=>{sc.groundMode=v;renderPanel();renderContext();})));
-  if(sc.groundMode!=='platforms')pn.append(row('Mặt đất Y',inp(sc.groundY,v=>sc.groundY=v,'number')));
-  else{
-    pn.append(row('Fall Y (chân)',inp(sc.fallY??'',(v,i)=>{sc.fallY=v.trim()===''?null:(Number.isFinite(+v)?+v:null);i.value=sc.fallY??'';},'text',{placeholder:'Tự động'})));
-    pn.append(note('Không có sàn ảo: rơi khỏi platform sẽ hồi checkpoint khi qua Fall Y. Để trống = dưới object sâu nhất + 600px. Có thể dựng hố, tầng âm và nhiều cao độ.'));
-  }
+  pn.append(row('Fall Y (chân)',inp(sc.fallY??'',(v,i)=>{sc.fallY=v.trim()===''?null:(Number.isFinite(+v)?+v:null);i.value=sc.fallY??'';},'text',{placeholder:'Tự động'})));
+  pn.append(note('Bấm P rồi kéo để vẽ platform. Chọn sàn và bấm <b>Cắt hố…</b> để tạo khoảng hở. Rơi qua Fall Y sẽ về checkpoint. Để trống = dưới object sâu nhất + 600px.'));
   pn.append(el('div',{style:'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px'},el('button',{textContent:'Fit nội dung',onclick:fitScene}),el('button',{textContent:'Về gốc 0,0',onclick:()=>{camera={x:0,y:0};applyCamera();}})));
 
   pn.append(H('Điều khiển'));
@@ -258,6 +246,7 @@ function renameItem(oldId, newId){
   const esc = oldId.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   const fixPic=s=>s&&s.split('+').map(x=>x.trim()===oldId?newId:x.trim()).join(' + ');
   for(const r of P.recipes||[])for(const key of ['a','b','out'])if(r[key]===oldId)r[key]=newId;
+  for(const prefab of P.prefabs||[])if(prefab.object.itemId===oldId)prefab.object.itemId=newId;
   const fixCond = s => s && s.split(/([\s,]+)/).map(t=>t==='has:'+oldId?'has:'+newId:t==='!has:'+oldId?'!has:'+newId:t).join('');
   for (const o of allObjs()){
     if (o.itemId===oldId) o.itemId=newId;
@@ -265,6 +254,13 @@ function renameItem(oldId, newId){
     for (const r of o.rules||[]){
       if (r.item===oldId) r.item=newId;
       r.cond = fixCond(r.cond);
+      if (r.fx) r.fx=r.fx.split('\n').map(line=>{
+        const action=actionParts(line);
+        const data=action.command==='create'&&readCreate(action.args);
+        if(data?.itemId!==oldId)return line;
+        data.itemId=newId;
+        return 'create '+JSON.stringify(data);
+      }).join('\n');
       if(r.fx)r.fx=r.fx.split('\n').map(l=>{const m=l.match(/^((?:pic\s+(?:@\S+\s+)?|objectivepic\s+(?:\d+(?:\.\d+)?\s+)?))(.*)$/i);return m?m[1]+fixPic(m[2]):l;}).join('\n');
       if (r.fx) r.fx = r.fx.replace(new RegExp('^(give|take)\\s+'+esc+'\\s*$','gm'),'$1 '+newId);
     }

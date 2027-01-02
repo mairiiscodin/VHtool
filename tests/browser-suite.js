@@ -34,6 +34,27 @@ function loadLevel(id){
 }
 function play(id){loadLevel(id);$('#bPlay').click();frames(2);}
 function win(){check($('#endov').style.display==='flex','Chưa đến đích');}
+test('Workspace · Dock đúng bố cục và chuyển Scene/Game',()=>{
+  loadLevel('crossing');
+  const hierarchy=$('#toolbox').getBoundingClientRect();
+  const viewport=$('#left').getBoundingClientRect();
+  const inspector=$('#inspectorDock').getBoundingClientRect();
+  const prefabs=$('#prefabDock').getBoundingClientRect();
+  check(hierarchy.right<viewport.left&&viewport.right<inspector.left,'Thứ tự các dock ngang');
+  check(prefabs.top>viewport.bottom&&prefabs.left===hierarchy.left&&prefabs.right===viewport.right&&inspector.bottom===prefabs.bottom,'Dock dưới Scene và Hierarchy');
+  const grip=$('#hierarchyGrip');
+  grip.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+  check($('#toolbox').getBoundingClientRect().width>hierarchy.width,'Kéo rộng Hierarchy bằng bàn phím');
+  grip.ondblclick();
+  const search=$('#paletteSearch');
+  search.value='ghi chú';search.dispatchEvent(new Event('input'));
+  check($('#palette').children.length===1&&$('#palette').textContent.includes('Ghi chú'),'Tìm trong dock Prefab');
+  search.value='';search.dispatchEvent(new Event('input'));
+  $('#bPlay').click();frames(2);
+  check(mode==='play'&&$('#inspectorTitle').textContent==='Debug'&&$('#bPlay').getAttribute('aria-pressed')==='true','Tab Game');
+  $('#bEdit').click();
+  check(mode==='edit'&&$('#inspectorTitle').textContent==='Inspector','Tab Scene');
+});
 function recipe(a,b){
   tap('g');
   const panel=$('#dialogContent');
@@ -172,10 +193,44 @@ test('JSON legacy, nhập/xuất vòng kín và schema mới hơn',()=>{
   const old=originalDemo();
   check(!structuralErrors(old).length&&old.scenes[0].width===2500,'Legacy fixture');
   const normalized=normalize(deep(old));
-  check(normalized.scenes[0].groundMode==='auto'&&normalized.scenes[0].objects[0].x===50&&!('width' in normalized.scenes[0]),'Migration');
+  const trench=normalized.scenes[0];
+  const floor=trench.objects.find(o=>o.id.startsWith('legacyFloor'));
+  check(normalized.schemaVersion===6&&floor?.type==='platform'&&floor.y===460&&floor.x===0&&floor.w===2500,'Sàn cũ thành platform hữu hạn');
+  check(trench.objects[0].x===50&&!('width' in trench)&&!('groundMode' in trench),'Giữ tọa độ và bỏ metadata cũ');
+  check(normalized.scenes[1].objects.find(o=>o.id==='exit1').targetY===460,'Giữ độ cao cửa đến');
+  old.scenes[0].objects.find(o=>o.id==='fence').rules.push(R('interact','','goto bunker_in 120'));
+  const rule=normalize(old).scenes[0].objects.find(o=>o.id==='fence').rules.at(-1);
+  check(rule.fx==='goto bunker_in 120 460','Giữ độ cao goto cũ khi có X');
   const roundtrip=normalize(JSON.parse(JSON.stringify(normalized)));
   check(JSON.stringify(normalized)===JSON.stringify(roundtrip)&&!structuralErrors(roundtrip).length,'Roundtrip');
   check(structuralErrors({...normalized,schemaVersion:99}).length,'Schema tương lai');
+});
+test('Platform · Cắt nhiều hố, undo/redo, mép dốc, đáy hố và Fall Y',()=>{
+  if(mode==='play')stopPlay();
+  replaceProject(blank());
+  const floor=scene().objects.find(o=>o.type==='platform');
+  select(floor.id);
+  [...$('#panel').querySelectorAll('button')].find(b=>b.textContent==='Cắt hố…').click();
+  const fields=$('#dialogContent').querySelectorAll('input');
+  fields[0].value='-140';fields[1].value='-60';
+  [...$('#dialogContent').querySelectorAll('button')].find(b=>b.textContent==='Cắt hố').click();
+  const segments=()=>scene().objects.filter(o=>o.type==='platform');
+  check(segments().length===2&&!$('#dialog').open,'Cắt được từ Inspector');
+  undo();check(segments().length===1,'Undo khôi phục nguyên sàn');
+  redo();check(segments().length===2,'Redo khôi phục hố');
+  check(cutPlatform(segments().find(o=>o.x===-60),80,180),'Cắt hố thứ hai');
+  scene().objects.push(O('pit_bottom','platform',80,110,100,16));
+  const ramp=O('pit_ramp','platform',400,0,300,14,{slope:-90});
+  scene().objects.push(ramp);
+  check(cutPlatform(ramp,500,600)&&ramp.slope===-30&&segments().some(o=>o.x===600&&o.y===-60&&o.slope===-30),'Giữ độ dốc và cao độ hai đoạn');
+  scene().fallY=260;
+  $('#bPlay').click();frames(1);
+  move('a',()=>S.px<-85);
+  until(()=>S.log.some(l=>l.msg.includes('Rơi khỏi địa hình')),100,'Hố trống hồi checkpoint');
+  check(Math.abs(S.px)<3,'Về điểm xuất phát');
+  move('d',()=>S.px>=120);
+  until(()=>S.py===110,60,'Đứng được trên platform đáy');
+  stopPlay();
 });
 test('Benchmark 2.000 object trên viewport desktop',()=>{
   loadLevel('crossing');
@@ -330,6 +385,60 @@ test('09 · Chơi từ điểm xuất phát tới kết thúc bằng phím và c
   mechanicsMouse('mouseup',665,425);until(()=>S.flags.practice_hit,90,'Bắn trúng đích');
   interactAt('test_finish');win();
 });
+test('Trigger Zone · Kéo prefab, chỉnh Note, kéo Show/Hide và chạy luật vào/ra',()=>{
+  loadLevel('mechanics');
+  const zone=objById('test_goal');
+  zone.once=false;
+  zone.rules=[R('enter','',''),R('exit','','hide reveal_note')];
+  const revealed=O('reveal_note','label',25,285,130,42,{name:'Đang ẩn',startHidden:true});
+  const hidden=O('hide_note','label',120,285,130,42,{name:'Đang hiện'});
+  scene().objects.push(revealed,hidden);
+  select(hidden.id);
+  const saveButton=[...$('#panel').querySelectorAll('button')].find(b=>b.textContent==='Lưu object thành prefab');
+  saveButton.click();
+  check(P.prefabs.length===1&&P.prefabs[0].object.w===130,'Lưu mẫu từ object');
+  select(zone.id);
+  const dispatch=(node,type,transfer)=>node.dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer:transfer,clientY:node.getBoundingClientRect().top}));
+  const drag=(source,target)=>{
+    const data=new DataTransfer();dispatch(source,'dragstart',data);dispatch(target,'dragover',data);dispatch(target,'drop',data);
+  };
+  const rule=()=>$('#panel .rule');
+  drag($('#palette [data-prefab]'),rule().querySelector('.action-drop'));
+  const setField=(block,label,value)=>{
+    const group=[...block.querySelectorAll('.row')].find(r=>r.querySelector('label').textContent===label);
+    const field=group.querySelector('input,select,textarea');field.value=value;field.dispatchEvent(new Event('change'));
+  };
+  const action=name=>rule().querySelector('[data-action="'+name+'"]');
+  setField(action('create'),'ID mới','created_note');
+  setField(action('create'),'Vị trí X','230');
+  setField(action('create'),'Vị trí Y','270');
+  setField(action('create'),'Góc xoay (°)','20');
+  setField(action('create'),'Tỉ lệ','1.5');
+  const note='Nhìn  sang trái\nBấm E để mở';
+  setField(action('create'),'Nội dung Note',note);
+  const palette=rule().querySelector('details');palette.open=true;
+  for(const [title,command,id] of [['Hiện object','show','reveal_note'],['Ẩn object','hide','hide_note']]){
+    const chip=[...palette.querySelectorAll('button')].find(b=>b.textContent===title);
+    drag(chip,rule().querySelector('.action-drop'));
+    setField(action(command),'Object',id);
+  }
+  drag(action('hide').querySelector('.action-handle'),action('create'));
+  check(zone.rules[0].fx.startsWith('hide hide_note\ncreate '),'Kéo đổi thứ tự');
+  check(!lint(P).some(issue=>issue.level==='error'),'Luật hợp lệ và JSON roundtrip');
+  const json=JSON.parse(JSON.stringify(P));
+  check(!structuralErrors(json).length&&json.prefabs[0].id===P.prefabs[0].id,'Lưu prefab và hành động');
+  $('#bPlay').click();
+  check(divs.hide_note&&!divs.reveal_note,'Trạng thái trước khi vào vùng');
+  frames(2);
+  const created=objById('created_note'), div=divs.created_note;
+  check(!divs.hide_note&&divs.reveal_note,'Hiện / ẩn khi vào vùng');
+  check(created.x===230&&created.y===270&&created.w===195&&created.h===63&&div.style.rotate==='20deg','Create theo transform');
+  check(div.querySelector('.lb').textContent===note,'Note giữ xuống dòng và dấu cách');
+  placeForMechanics(135);
+  check(!divs.reveal_note,'Ẩn khi rời vùng');
+  frames(2);check(S.spawned.filter(o=>o.id==='created_note').length===1,'Không tạo lặp ngoài vùng');
+  stopPlay();check(!objById('created_note'),'Create chỉ tồn tại khi chơi');
+});
 async function testJsonButtons(){
   if(mode==='play')stopPlay();
   const messages=[];
@@ -345,7 +454,7 @@ async function testJsonButtons(){
   window.alert=message=>messages.push(message);
   try{
     await importFile(JSON.stringify(originalDemo()));
-    check(!messages.length&&P.schemaVersion===5&&P.scenes[0].objects[0].x===50,'Nhập file legacy');
+    check(!messages.length&&P.schemaVersion===6&&P.scenes[0].objects[0].x===50,'Nhập file legacy');
     URL.createObjectURL=blob=>{exported=blob;return 'blob:qa';};
     URL.revokeObjectURL=()=>{};
     HTMLAnchorElement.prototype.click=function(){download=this.download;};

@@ -71,7 +71,7 @@ function demo(){
     ]
   };
 }
-function blank(){ return {schemaVersion:4,singleItem:true,items:[],scenes:[{id:'scene1',name:'Scene 1',climbMax:30,groundMode:'platforms',groundY:0,objects:[{id:'start1',type:'player',x:-15,y:-60,w:30,h:60},{id:'floor1',type:'platform',name:'Sàn bắt đầu',x:-320,y:0,w:640,h:18}]}]}; }
+function blank(){ return {schemaVersion:6,singleItem:true,items:[],scenes:[{id:'scene1',name:'Scene 1',climbMax:30,objects:[{id:'start1',type:'player',x:-15,y:-60,w:30,h:60},{id:'floor1',type:'platform',name:'Sàn bắt đầu',x:-320,y:0,w:640,h:18}]}]}; }
 
 // ================= DỮ LIỆU / LƯU =================
 // Original playtest scenarios. Each project is independently editable.
@@ -152,12 +152,23 @@ const deep = x => JSON.parse(JSON.stringify(x));
 function structuralErrors(p){
   const problems=[], err=x=>problems.push(x);
   if(!p || typeof p!=='object'||Array.isArray(p)) return ['Dự án phải là object JSON.'];
-  if(p.schemaVersion!==undefined&&(!Number.isInteger(p.schemaVersion)||p.schemaVersion<1||p.schemaVersion>5))return ['Phiên bản schema không hỗ trợ.'];
+  if(p.schemaVersion!==undefined&&(!Number.isInteger(p.schemaVersion)||p.schemaVersion<1||p.schemaVersion>6))return ['Phiên bản schema không hỗ trợ.'];
   if(!Array.isArray(p.scenes)||!p.scenes.length) return ['Cần ít nhất một scene.'];
   if(!Array.isArray(p.items)) return ['items phải là mảng.'];
+  if(p.prefabs!==undefined&&!Array.isArray(p.prefabs)) return ['prefabs phải là mảng.'];
   if(p.recipes!==undefined&&!Array.isArray(p.recipes)) return ['recipes phải là mảng.'];
   const sceneIds=new Set(), objectIds=new Set(), itemIds=new Set();
   const id=(v,set,where)=>{if(!idOk(v))err(where+': ID không hợp lệ.');else if(set.has(v))err(where+': trùng ID '+v);else set.add(v);};
+  const prefabIds=new Set();
+  for(const prefab of p.prefabs||[]){
+    const o=prefab?.object;
+    if(!prefab||!safeText(prefab.name)||!o||!PREFAB_TYPES.includes(o.type)||
+      ![o.w,o.h].every(v=>Number.isFinite(v)&&v>=6)||
+      (o.rules!=null&&(!Array.isArray(o.rules)||o.rules.some(r=>!r||!safeText(r.on)||!safeText(r.fx??'')||!safeText(r.cond??''))))){
+      err('Prefab không hợp lệ.');continue;
+    }
+    id(prefab.id,prefabIds,'Prefab');
+  }
   p.items.forEach((i,n)=>{ if(!i||typeof i!=='object'){err('Item '+n+' không hợp lệ.');return;} id(i.id,itemIds,'Item '+n); if(!safeText(i.name))err('Item '+n+': thiếu tên.'); });
   for(const [n,s] of p.scenes.entries()){
     if(!s||typeof s!=='object'){err('Scene '+n+' không hợp lệ.');continue;}
@@ -176,7 +187,7 @@ function structuralErrors(p){
       if(!Object.hasOwn(TYPES,o.type))err(s.id+'/'+o.id+': loại object không hỗ trợ.');
       if(!['x','y','w','h'].every(k=>Number.isFinite(o[k]))||o.w<6||o.h<6)err(s.id+'/'+o.id+': hình học không hợp lệ.');
       for(const k of ['cond','showIf','watchIf','nearPicIf','nearPic','name','itemId','target','dir','locked']) if(o[k]!=null&&!safeText(o[k]))err(o.id+': '+k+' phải là text.');
-      for(const k of ['editorHidden','editorLocked']) if(o[k]!==undefined&&typeof o[k]!=='boolean')err(o.id+': '+k+' phải là boolean.');
+      for(const k of ['editorHidden','editorLocked','startHidden']) if(o[k]!==undefined&&typeof o[k]!=='boolean')err(o.id+': '+k+' phải là boolean.');
       if(o.group!==undefined&&!idOk(o.group))err(o.id+': ID nhóm không hợp lệ.');
       if(o.slope!=null&&!Number.isFinite(Number(o.slope)))err(o.id+': độ dốc không hợp lệ.');
       if(o.rules!=null&&!Array.isArray(o.rules))err(o.id+': rules phải là mảng.');
@@ -187,7 +198,14 @@ function structuralErrors(p){
   for(const r of p.recipes||[])if(!r||typeof r!=='object'||!['a','b','out'].every(k=>safeText(r[k])))err('Công thức ghép không hợp lệ.');
   return problems;
 }
-function normalize(p){p.schemaVersion=5;p.singleItem=p.singleItem!==false;p.recipes??=[];p.title=typeof p.title==='string'?p.title:'Dự án puzzle';for(const s of p.scenes){s.groundMode??='auto';s.groundY??=0;delete s.width;delete s.height;}return p;}
+function normalize(p){
+  migrateTerrain(p);
+  p.schemaVersion=6;
+  p.singleItem=p.singleItem!==false;
+  p.recipes??=[];
+  p.title=typeof p.title==='string'?p.title:'Dự án puzzle';
+  return p;
+}
 function lint(p){
   const structural=structuralErrors(p); if(structural.length)return structural.map(text=>({level:'error',text}));
   const list=[], push=(level,text,o,s)=>list.push({level,text,oid:o?.id,sid:s?.id});
@@ -198,13 +216,14 @@ function lint(p){
   for(const r of p.recipes){const k=[r.a,r.b].sort().join('|');if(!items.has(r.a)||!items.has(r.b)||!items.has(r.out))push('error','Công thức có item chưa khai báo.');if(r.a===r.b||[r.a,r.b].includes(r.out))push('error','Ghép yêu cầu hai nguyên liệu khác nhau và kết quả mới.');if(recipes.has(k))push('error','Cặp nguyên liệu bị lặp.');recipes.add(k);}
   if(p.singleItem&&p.recipes.length)push('warn','Ghép đồ chỉ hoạt động khi tắt Cầm 1 món.');
   for(const s of p.scenes){
+    const createdIds=authoredCreateIds(s);
     const starts=s.objects.filter(o=>o.type==='player'), partners=s.objects.filter(o=>o.type==='partner');
     if(starts.length>1)push('error','Scene có nhiều điểm xuất phát.',starts[1],s);
     if(!starts.length)push('warn','Scene không có điểm xuất phát; dùng vị trí mặc định.',null,s);
     if(partners.length>1)push('error','Chỉ hỗ trợ một nhân vật thứ hai mỗi scene.',partners[1],s);
-    if(s.groundMode==='platforms'&&!s.objects.some(o=>['platform','blocker','crate','lowceil'].includes(o.type)))push('warn','Scene không có sàn để đứng.',null,s);
+    if(!s.objects.some(o=>['platform','blocker','crate','lowceil'].includes(o.type)))push('warn','Scene không có sàn để đứng.',null,s);
     for(const o of s.objects){
-      if(s.groundMode==='platforms'&&Number.isFinite(s.fallY)&&o.type==='player'&&o.y+o.h>=s.fallY)push('warn','Spawn đang dưới Fall Y.',o,s);if(s.groundMode!=='platforms'&&o.type==='player'&&o.y+o.h>(s.groundY??0))push('warn','Spawn nằm dưới mặt đất tự động. Dùng chế độ Platform nếu cần tầng ngầm.',o,s);
+      if(Number.isFinite(s.fallY)&&o.type==='player'&&o.y+o.h>=s.fallY)push('warn','Spawn đang dưới Fall Y.',o,s);
       if(o.type==='item'&&!items.has(o.itemId))push('error','Item chưa được khai báo: '+o.id,o,s);
       if(o.type==='door'&&!scenes.has(o.target))push('error','Cửa tới scene không tồn tại: '+o.target,o,s);
       if(o.type==='dogpost'&&!s.dog)push('warn','Chốt chó nhưng scene chưa bật chó đồng hành.',o,s);
@@ -219,11 +238,18 @@ function lint(p){
         if((r.on==='use'||(r.on==='hit'&&r.item))&&!items.has(r.item))push('error','Vật phẩm của luật không tồn tại.',o,s);
         checkCond(r.cond,o,s);
         for(const line of (r.fx||'').split('\n')){const t=line.trim();if(!t||t.startsWith('#'))continue;const [c,...a]=t.split(/\s+/), arg=a.join(' '), cmd=c.toLowerCase();
-          if(!['say','pic','set','unset','give','take','hide','show','goto','checkpoint','noise','objective','objectivepic','zoom','sound','cutscene','end'].includes(cmd)){push('error','Lệnh không hợp lệ: '+c,o,s);continue;}
+          if(!Object.hasOwn(ACTION_LABELS,cmd)){push('error','Hành động không hợp lệ: '+c,o,s);continue;}
+          if(cmd==='create'){
+            const data=readCreate(t.slice(c.length).trim()), template=data&&prefabTemplate(p,data.prefab);
+            if(!template)push('error','Create cần prefab hợp lệ.',o,s);
+            if(data?.id&&(!idOk(data.id)||objects.has(data.id)))push('error','ID từ Create không hợp lệ hoặc trùng object.',o,s);
+            if(template?.type==='item'&&!items.has(data.itemId||template.itemId||p.items[0]?.id))push('error','Chọn vật phẩm cho Create.',o,s);
+            if(template?.type==='door'&&!scenes.has(data.target||template.target))push('error','Chọn scene đến cho Create.',o,s);
+          }
           if(['set','unset'].includes(cmd)){if(!idOk(arg))push('error','Flag không hợp lệ: '+arg,o,s);else if(cmd==='set')flagsSet.add(arg);}
           if(['give','take'].includes(cmd)&&!items.has(arg))push('error','Item lệnh không tồn tại: '+arg,o,s);
-          if(['hide','show'].includes(cmd)&&arg&&!objects.has(arg))push('error','Object lệnh không tồn tại: '+arg,o,s);
-          if(['say','pic'].includes(cmd)&&a[0]?.startsWith('@')&&!objects.has(a[0].slice(1))&&a[0]!=='@player')push('error','Đối tượng thoại không tồn tại: '+a[0],o,s);
+          if(['hide','show'].includes(cmd)&&arg&&!objects.has(arg)&&!createdIds.has(arg))push('error','Object lệnh không tồn tại: '+arg,o,s);
+          if(['say','pic'].includes(cmd)&&a[0]?.startsWith('@')&&!objects.has(a[0].slice(1))&&!createdIds.has(a[0].slice(1))&&a[0]!=='@player')push('error','Đối tượng thoại không tồn tại: '+a[0],o,s);
           if(cmd==='goto'&&(!scenes.has(a[0])||a.slice(1).some(v=>!Number.isFinite(+v))||a.length>3))push('error','goto sai scene hoặc tọa độ.',o,s);
           if(cmd==='zoom'&&(a.length>4||(a[0]!==undefined&&a[0]!=='reset'&&(!Number.isFinite(+a[0])||+a[0]<.15||+a[0]>3))||a.slice(1).some(v=>!Number.isFinite(+v))||(a[1]!==undefined&&(+a[1]<.2||+a[1]>30))))push('error','zoom dùng tỉ lệ 0.15–3, tốc độ 0.2–30 và tọa độ tùy chọn.',o,s);
           if(cmd==='sound'&&!['chime','tap'].includes(arg))push('error','sound chỉ hỗ trợ chime hoặc tap.',o,s);

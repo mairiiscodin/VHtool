@@ -171,8 +171,6 @@ dialog::backdrop{background:#060b14c9}
 #viewportGrid{position:absolute;inset:0;pointer-events:none;--grid-size:50px;--grid-major:250px;--grid-x:0px;--grid-y:0px;--major-x:0px;--major-y:0px;background-image:linear-gradient(to right,#91b6d214 1px,transparent 1px),linear-gradient(to bottom,#91b6d214 1px,transparent 1px),linear-gradient(to right,#91b6d228 1px,transparent 1px),linear-gradient(to bottom,#91b6d228 1px,transparent 1px);background-size:var(--grid-size) var(--grid-size),var(--grid-size) var(--grid-size),var(--grid-major) var(--grid-major),var(--grid-major) var(--grid-major);background-position:var(--grid-x) 0,0 var(--grid-y),var(--major-x) 0,0 var(--major-y)}
 #scene{position:absolute;left:0;top:0;width:1px;height:1px;margin:0;outline:0;background:none;overflow:visible;transform-origin:0 0;pointer-events:none}
 #scene .obj{pointer-events:auto}
-#worldGround{position:absolute;left:0;right:0;bottom:0;background:#10182370;border-top:2px solid #8196aa;pointer-events:none}
-#worldGround::after{content:'Mặt đất tự động';position:absolute;right:12px;top:5px;color:#a3b7cb;font-size:10px}
 .worldAxis{position:absolute;pointer-events:none;opacity:.72}
 #worldAxisX{width:100%;left:0;height:1px;background:#e27b7566}
 #worldAxisY{height:100%;top:0;width:1px;background:#65b8ad66}
@@ -208,31 +206,118 @@ dialog::backdrop{background:#060b14c9}
 .interact-key{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:2px 6px;background:#181d27;color:#fff;border:1px solid #fff;border-radius:4px;pointer-events:none;display:none}
 .near .interact-key{display:block}
 
+.action-library{margin:6px 0}
+.action-library summary{cursor:pointer;color:var(--mut)}
+.action-palette{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.action-chip,.action-palette button{font-size:11px}
+.action-chip{padding:3px 6px;border:1px solid var(--line);border-radius:4px;cursor:grab}
+.action-list{display:grid;gap:5px;margin-top:6px}
+.action-block{padding:6px;border:1px solid var(--line);border-radius:6px}
+.action-head{display:flex;gap:3px;align-items:center;margin-bottom:3px}
+.action-head strong{flex:1;font-size:12px}
+.action-handle{cursor:grab;padding:0 3px}
+.action-drop{padding:6px;text-align:center;border:1px dashed var(--line);border-radius:5px;font-size:11px;color:var(--mut)}
+.obj.t-label>.lb{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Puzzle Lab workspace */
+:root{--bg:#111519;--panel:#20262b;--line:#343e44;--text:#e5ebed;--mut:#a3b0b7;--acc:#61ccb6;--dock:#191f23;--head:#222a30}
+body{grid-template-rows:auto minmax(0,1fr) auto;font-size:12px;color-scheme:dark}
+button,select,input,textarea{background:#283137;border-color:#3a454c;border-radius:5px}
+button:hover:not(:disabled){background:#34434a;border-color:#68817e}
+button.on,button.primary{background:#23443e;border-color:#508a7e;color:#d6fff2}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:var(--acc)}
+header{background:#1b2227;min-height:52px;padding:7px 12px;gap:10px;box-shadow:none}
+.brand{margin:0;gap:9px;min-width:0;flex:1}
+.brandMark{width:30px;height:30px;border-radius:8px;color:#102322;background:#79dfc8;font-size:20px;font-weight:800;font-style:normal}
+.brand strong{letter-spacing:.1px}.brand small{color:#95a6ac}
+.playTools{justify-content:center}.playTools button{min-height:30px}
+.toolbarGroup button{white-space:nowrap}
+.rightTools{margin-left:auto}
+#workspace{--hierarchy-width:clamp(165px,18vw,254px);--inspector-width:clamp(252px,24vw,350px);--prefab-height:clamp(152px,25vh,255px);grid-template-columns:var(--hierarchy-width) 5px minmax(0,1fr) 5px var(--inspector-width);grid-template-rows:minmax(0,1fr) 5px var(--prefab-height);min-height:0;padding:5px 5px 0;background:#111519}
+#toolbox,#left,#inspectorDock,#prefabDock{min-width:0;min-height:0;background:var(--dock);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+#toolbox{grid-area:1/1/2/2;display:flex;gap:0;padding:0}
+#left{grid-area:1/3/2/4}
+#inspectorDock{grid-area:1/5/4/6;display:flex;flex-direction:column}
+#prefabDock{grid-area:3/1/4/4;display:flex;flex-direction:column}
+.dockHead{display:flex;align-items:center;gap:8px;min-height:35px;flex:none;padding:0 10px;background:var(--head);border-bottom:1px solid var(--line)}
+.dockHead h2{margin:0;font-size:12px;font-weight:700;letter-spacing:.1px;color:#e1eaed}
+.dockHead small{font-size:11px;color:var(--mut);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dockHead .dockMeta{margin-left:auto}
+.hierarchyControls{padding:8px;display:grid;gap:5px;flex:none}
+.hierarchyControls input,.hierarchyControls select,.sceneSelect select{min-width:0;width:100%}
+#objects{min-height:0;max-height:none;flex:1;overflow:auto;padding:3px 5px 8px;border:0;scrollbar-width:thin}
+.objectRow{padding:5px 6px;min-height:27px;gap:6px}
+.objectRow.active{background:#254741;border-color:#4a8177;outline:none}
+.objectRow small{color:#9eb0b5}
+.viewTabs{display:flex;gap:2px;align-self:stretch;margin-left:-5px}
+.viewTabs button{border:0;border-radius:0;background:transparent;border-bottom:2px solid transparent;padding:0 12px}
+.viewTabs button.on{background:#2a373b;color:#c9fff0;border-bottom-color:var(--acc)}
+.viewportBar{min-height:35px;padding:4px 7px;background:#1b2328}
+.viewportRight{gap:4px}.viewportRight button{padding:3px 6px}
+#sceneInfo{font-size:11px;color:#aebbc0}
+#view{background:#161e24}
+#viewportGrid{background-image:linear-gradient(to right,#839ba615 1px,transparent 1px),linear-gradient(to bottom,#839ba615 1px,transparent 1px),linear-gradient(to right,#9ab6be2a 1px,transparent 1px),linear-gradient(to bottom,#9ab6be2a 1px,transparent 1px)}
+.sceneOverlay{left:8px;top:8px;background:#1b262ce8;border-color:#3f5359;border-radius:5px;min-width:0;padding:5px 7px;color:#dce5e7}
+#sceneGuide{bottom:8px;padding:4px 8px;background:#202c32df;border-color:#3f5359}
+.objectiveBar{background:#202e31}.objectiveBar:not(:has(#objective:empty)){padding:5px 8px;border-color:var(--line)}
+#panel{min-height:0;flex:1;background:var(--dock);padding:10px;overflow:auto}
+aside h3{color:#bcddda;margin:13px 0 7px}
+aside h3:first-child{margin-top:2px}
+.row{grid-template-columns:minmax(75px,37%) minmax(0,1fr);gap:5px}
+.rule,.recipeEdit,.action-block{background:#232d32;border-color:#3b4a50;border-radius:6px}
+.help{color:#a9babf}
+.prefabFilters{margin-left:auto;display:flex;align-items:center;gap:5px;min-width:0}
+.prefabFilters input{width:clamp(100px,18vw,205px)}
+.prefabFilters select{min-width:0}
+.prefabBody{flex:1;overflow:auto;min-height:0;padding:8px 9px;scrollbar-width:thin}
+#palette{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.pal{position:relative;display:flex;flex-direction:column;gap:4px;align-items:flex-start;min-height:51px;padding:5px 6px;background:#242e34;border-color:#37454d;line-height:1.15;font-size:11px}
+.pal[draggable=true]{cursor:grab}
+.prefabGlyph{display:grid;place-items:center;width:20px;height:20px;border-radius:5px;background:color-mix(in srgb,var(--prefab-color,#79dfc8) 21%,#29383c);color:var(--prefab-color,#79dfc8);font-size:13px;font-weight:700}
+.prefabGlyph::before{content:attr(data-glyph)}
+.prefabEmpty{grid-column:1/-1;color:var(--mut);padding:6px}
+.dockGrip{touch-action:none;user-select:none;position:relative;background:transparent}
+.dockGrip::after{content:"";position:absolute;inset:0;border-radius:3px}
+.dockGrip:hover::after,.dockGrip:focus-visible::after{background:#61ccb68c}
+#hierarchyGrip{grid-area:1/2/2/3;cursor:col-resize}
+#inspectorGrip{grid-area:1/4/4/5;cursor:col-resize}
+#prefabGrip{grid-area:2/1/3/4;cursor:row-resize}
+.statusbar{height:24px;margin-top:3px;background:#1b2327;color:#9cb0b6;border-color:var(--line)}
+@media(max-width:1050px){#workspace{--hierarchy-width:160px;--inspector-width:252px}.brand small{max-width:165px}.toolbarGroup{gap:3px}}
+@media(max-width:760px){
+  body{height:auto;min-height:100vh;overflow:auto}
+  header{gap:6px}.brand{flex-basis:calc(100% - 150px)}.rightTools{margin:0}
+  #workspace{grid-template-columns:minmax(108px,27vw) minmax(0,1fr);grid-template-rows:490px 160px 310px;gap:4px}
+  #toolbox{grid-area:1/1/2/2}#left{grid-area:1/2/2/3}
+  #prefabDock{grid-area:2/1/3/3}#inspectorDock{grid-area:3/1/4/3}
+  .dockGrip{display:none}.row{display:grid}.sceneOverlay{display:none}
+  .viewportRight{flex:1;justify-content:flex-start}
+}
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><span class="brandMark">P</span><div><strong>Puzzle Lab</strong><small id="projectTitle">Dự án puzzle</small></div></div>
-  <div class="toolbarGroup"><button id="bEdit" class="on">Dựng màn</button><button id="bPlay">▶ Chơi thử</button><button id="bRestart" style="display:none">↺ Chơi lại</button></div>
+  <div class="toolbarGroup playTools"><button id="playControl" class="primary">▶ Chơi thử</button><button id="bRestart" style="display:none">↺ Chơi lại</button></div>
   <div class="toolbarGroup"><button id="bUndo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác">↶</button><button id="bRedo" title="Làm lại (Ctrl+Y)" aria-label="Làm lại">↷</button><button id="bCheck">✓ Kiểm tra</button></div>
   <div class="toolbarGroup rightTools"><button id="bLevels">Thư viện màn</button><button id="bNew">Mới</button><button id="bImport">Nhập JSON</button><button id="bExport" class="primary">Xuất JSON</button></div>
   <button id="bDemo" hidden>Demo</button><input type="file" id="fileIn" accept=".json" hidden>
 </header>
-<main>
+<main id="workspace">
   <section id="toolbox">
-    <div class="sideHeading">HIERARCHY <span id="objCount"></span></div>
-    <div class="sceneSelect"><select id="sceneSel"></select><button id="bAddScene" title="Thêm scene">＋</button><button id="bDelScene" title="Xoá scene">−</button></div>
-    <button id="sceneSettings">⚙ Dự án &amp; Scene</button><input id="objSearch" placeholder="Tìm theo tên / ID"><select id="objType" aria-label="Lọc loại object"><option value="">Mọi loại object</option></select>
+    <div class="dockHead"><h2>Hierarchy</h2><small class="dockMeta" id="objCount"></small></div>
+    <div class="hierarchyControls">
+      <div class="sceneSelect"><select id="sceneSel" aria-label="Scene hiện tại"></select><button id="bAddScene" title="Thêm scene">＋</button><button id="bDelScene" title="Xoá scene">−</button></div>
+      <button id="sceneSettings">⚙ Dự án &amp; Scene</button><input id="objSearch" aria-label="Tìm object trong scene" placeholder="Tìm theo tên / ID"><select id="objType" aria-label="Lọc loại object"><option value="">Mọi loại object</option></select>
+    </div>
     <div id="objects"></div>
-    <div class="sideHeading">THÊM OBJECT</div>
-    <input id="paletteSearch" placeholder="Tìm loại object">
-    <div id="palette"></div>
   </section>
+  <div id="hierarchyGrip" class="dockGrip" role="separator" aria-label="Đổi chiều rộng Hierarchy" aria-orientation="vertical" tabindex="0"></div>
   <div id="left">
+    <div class="dockHead"><div class="viewTabs" aria-label="Chế độ làm việc"><button id="bEdit" class="on" aria-pressed="true">Scene</button><button id="bPlay" aria-pressed="false">Game</button></div></div>
     <div class="viewportBar"><span id="sceneInfo"></span><div class="viewportRight"><span class="sceneTools editOnly"><button id="toolSelect" class="on" title="Chọn và sửa object (V)">↖ Chọn</button><button id="toolPan" title="Kéo camera (H)">✋ Pan</button><button id="toolPlatform" title="Vẽ sàn (P)">▰ Sàn</button></span><label id="trigWrap" style="display:none"><input type="checkbox" id="showTrig"> Trigger</label><label class="editOnly">Lưới <select id="snapGrid"><option value="10">10</option><option value="5">5</option><option value="20">20</option><option value="1">1</option><option value="0">Tắt</option></select></label><button id="zoomOut" title="Thu nhỏ" aria-label="Thu nhỏ">−</button><span id="zoomText">100%</span><button id="zoomIn" title="Phóng to" aria-label="Phóng to">＋</button><button id="zoomFit" title="Fit tất cả object (Home)">Fit</button><button id="zoomFocus" class="editOnly" title="Focus object (F)">Focus</button><button id="zoomOrigin" class="editOnly" title="Về gốc tọa độ">0,0</button></div></div>
     <div class="objectiveBar"><span id="objective"></span><button id="bHint" hidden>Gợi ý</button></div>
     <div id="view" tabindex="0" aria-label="Không gian scene 2D">
-      <div id="worldGround" aria-hidden="true"></div>
       <div id="viewportGrid" aria-hidden="true"></div><div id="worldAxisX" class="worldAxis" aria-hidden="true"></div><span id="originLabel" class="originLabel">0,0</span><div id="worldAxisY" class="worldAxis" aria-hidden="true"></div>
       <div id="scene"></div>
       <div id="drawPreview" hidden><span id="drawSize"></span></div>
@@ -242,10 +327,16 @@ dialog::backdrop{background:#060b14c9}
     </div>
     <div id="hud"><span id="inv" style="display:flex;gap:6px"></span><span id="actorActions"></span><span id="prompt"></span>
       <span id="keys">A/D đi · W trèo/leo · S cúi/leo xuống · C cúi · E tương tác · F đẩy/kéo · R ném · Q bỏ đồ · G ghép đồ · Tab đổi nhân vật · B lệnh chó</span></div>
-    <div class="statusbar"><span id="saveStatus">Dự án cục bộ</span><span>Space + kéo: pan · Cuộn: zoom · Alt: bỏ snap · Ctrl+D: nhân bản</span></div>
   </div>
-  <aside id="panel"></aside>
+  <div id="inspectorGrip" class="dockGrip" role="separator" aria-label="Đổi chiều rộng Inspector" aria-orientation="vertical" tabindex="0"></div>
+  <section id="inspectorDock"><div class="dockHead"><h2 id="inspectorTitle">Inspector</h2><small id="inspectorSelection"></small></div><aside id="panel" aria-labelledby="inspectorTitle"></aside></section>
+  <div id="prefabGrip" class="dockGrip" role="separator" aria-label="Đổi chiều cao Prefab" aria-orientation="horizontal" tabindex="0"></div>
+  <section id="prefabDock">
+    <div class="dockHead"><h2>Prefab</h2><div class="prefabFilters"><select id="paletteCategory" aria-label="Lọc prefab"><option value="">Tất cả</option><option value="built-in">Có sẵn</option><option value="saved">Đã lưu</option></select><input id="paletteSearch" aria-label="Tìm prefab" placeholder="Tìm prefab…"></div></div>
+    <div class="prefabBody"><div id="palette"></div><div class="prefabEmpty" id="prefabEmpty" hidden>Không tìm thấy prefab.</div></div>
+  </section>
 </main>
+<footer class="statusbar"><span id="saveStatus">Dự án cục bộ</span><span>Space + kéo: pan · Cuộn: zoom · Alt: bỏ snap · Ctrl+D: nhân bản</span></footer>
 <dialog id="dialog"><div class="dialogHead"><h2 id="dialogTitle"></h2><button id="dialogClose" aria-label="Đóng">✕</button></div><div id="dialogContent"></div></dialog>
 <div id="endov"><div><div id="endText"></div><button id="endBtn">↺ Chơi lại</button> <button id="endEdit">✏️ Về chế độ dựng</button></div></div>
 

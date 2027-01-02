@@ -27,9 +27,10 @@ function renderScene(){
     d.style.cssText = `left:${gm.x}px;top:${gm.y}px;width:${o.w}px;height:${o.h}px`;
     const col = o.type==='item' ? (itemDef(o.itemId)?.color || TYPES.item.color) : (o.color || TYPES[o.type].color);
     d.style.setProperty('--c', col);
-    d.append(el('span',{className:'lb',textContent:displayName(o)}));
+    d.append(el('span',{className:'lb',textContent:o.type==='label'?(o.name??o.id):displayName(o)}));
     if (mode==='play' && !NOT_NEAR.includes(o.type)) d.append(el('kbd',{className:'interact-key',textContent:'E'}));
     applySkew(d, o);
+    if(o.rotation) d.style.rotate=o.rotation+'deg';
     if (o.type==='guard'){
       const dir = mode==='play' ? S.guards[o.id]?.dir : (o.dir==='right'?1:-1);
       if (dir<0) d.classList.add('l');

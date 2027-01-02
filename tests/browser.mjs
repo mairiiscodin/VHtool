@@ -8,7 +8,7 @@ const temp=mkdtempSync(resolve('tests','chrome-'));
 try {
   const source=readFileSync('index.html','utf8');
   const code=readFileSync('tests/browser-suite.js','utf8');
-  const oldSource=readFileSync('backup/VHtool-original.html','utf8');
+  const oldSource=readFileSync('tests/fixtures/VHtool-original.txt','utf8');
   const oldDemo=oldSource.slice(oldSource.indexOf('function demo(){'),oldSource.indexOf('function blank(){'));
   const path=join(temp,'suite.html');
   writeFileSync(path,source.replace('</body>',()=>'<pre id="qaResults"></pre><pre id="benchmarkMetrics"></pre><script>\n'+oldDemo.replace('function demo','function originalDemo')+'\n'+code+'\n</script></body>'));

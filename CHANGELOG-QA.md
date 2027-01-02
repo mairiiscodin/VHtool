@@ -1,5 +1,10 @@
 # Báo cáo bàn giao Puzzle Lab
 
+## Bản luật kéo thả
+
+- Thêm bảng prefab và trình soạn luật bằng khối hành động. Trigger Zone có thể chọn object cho **Hiện object** và **Ẩn object**. **Create** tạo prefab trong Chơi thử và cho chỉnh X/Y, góc hiển thị, tỉ lệ, ID và nội dung Note.
+- Chrome headless đạt 27/27 bài. Bài mới thao tác kéo thả trong editor, kiểm tra thứ tự khối, Note nhiều dòng, transform và hiện/ẩn khi vào/ra Trigger Zone.
+
 ## Bản gộp M01–M10
 
 - Tích hợp vào mã nguồn Puzzle Lab trong `build.zip` và tạo lại HTML độc lập bằng `node build.mjs`.

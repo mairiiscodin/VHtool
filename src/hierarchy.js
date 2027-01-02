@@ -16,7 +16,7 @@ function renderContext(){
   $('#bRedo').disabled=mode==='play'||!redoStack.length;
   $('#bCheck').disabled=mode==='play';$('#bLevels').disabled=mode==='play';
   $('#objType').disabled=mode==='play';
-  $('#objSearch').disabled=mode==='play';$('#sceneSettings').disabled=mode==='play';$('#paletteSearch').disabled=mode==='play';
+  $('#objSearch').disabled=mode==='play';$('#sceneSettings').disabled=mode==='play';
   renderHierarchy();
 }
 function showModal(title,content){keys.clear();const d=$('#dialog');$('#dialogTitle').textContent=title;$('#dialogContent').replaceChildren(content);if(!d.open)d.showModal();}
