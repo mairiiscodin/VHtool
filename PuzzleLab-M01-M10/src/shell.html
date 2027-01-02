@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Puzzle Lab</title>
+<style>
+:root{--bg:#1d1f24;--panel:#262930;--line:#3a3e47;--text:#e4e4e4;--mut:#9aa0aa;--acc:#4f8cff;--warn:#e06c75}
+*{box-sizing:border-box}
+body{margin:0;font:13px system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);display:grid;grid-template-rows:auto 1fr;height:100vh;overflow:hidden}
+header{display:flex;gap:6px;align-items:center;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+header b{color:var(--mut);font-weight:500}
+button,select,input,textarea{font:inherit;color:var(--text);background:#30343c;border:1px solid var(--line);border-radius:4px;padding:3px 7px}
+button{cursor:pointer}
+button:hover:not(:disabled){border-color:var(--acc)}
+button:disabled,select:disabled{opacity:.4;cursor:default}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+input.bad{border-color:var(--warn)}
+textarea{width:100%;resize:vertical;font-family:Consolas,monospace;font-size:12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+#left{position:relative;min-height:0;min-width:0;display:flex;flex-direction:column}
+#view{flex:1;overflow:auto;background:#15171b}
+#scene{position:relative;margin:60px 20px 30px;outline:1px solid var(--line);background-color:#2a2e35;
+  background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:50px 50px}
+.play #scene{cursor:default}
+.ground{position:absolute;left:0;right:0;bottom:0;border-top:2px solid #7a8090;background:rgba(0,0,0,.25);pointer-events:none}
+.ground::after{content:"mặt đất";position:absolute;right:4px;top:2px;font-size:10px;color:var(--mut)}
+.obj{position:absolute;background:color-mix(in srgb,var(--c) 30%,transparent);border:2px solid var(--c);border-radius:3px;user-select:none}
+.edit .obj{cursor:move}
+.obj>.lb{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;padding:1px 4px;color:#fff;background:rgba(0,0,0,.55);border-radius:3px;margin-bottom:2px;pointer-events:none}
+.obj>.idt{position:absolute;top:100%;left:0;font-size:10px;color:var(--mut);white-space:nowrap;pointer-events:none}
+.obj.t-trigger{border-style:dashed;background:color-mix(in srgb,var(--c) 10%,transparent)}
+.obj.t-label{border:1px dashed #666;background:none}
+.obj.t-label>.lb{position:static;transform:none;background:none;display:block;white-space:normal;text-align:left;color:#ccc;font-size:12px}
+.obj.t-platform{background:color-mix(in srgb,var(--c) 70%,transparent);border-radius:1px}
+.obj.t-platform>.lb,.obj.t-ladder>.lb{opacity:.75}
+.obj.t-ladder{background:repeating-linear-gradient(transparent 0 12px,var(--c) 12px 15px);border-top:none;border-bottom:none}
+.obj.t-lowceil{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--c) 45%,transparent) 0 6px,transparent 6px 12px)}
+.obj.t-crate{background:color-mix(in srgb,var(--c) 60%,transparent);background-image:linear-gradient(45deg,transparent 47%,var(--c) 47% 53%,transparent 53%)}
+.obj.t-cover{border-style:dashed;border-radius:20px 20px 4px 4px;background:color-mix(in srgb,var(--c) 35%,transparent)}
+.obj.t-guard::after{content:"";position:absolute;top:10px;width:6px;height:6px;background:#fff;border-radius:50%;right:4px}
+.obj.t-guard.l::after{left:4px;right:auto}
+.obj.cond{border-style:dotted}
+.obj.sel{outline:2px solid #fff;outline-offset:3px}
+.obj.near{box-shadow:0 0 0 3px #fff,0 0 18px #fff}
+.rh{position:absolute;right:-6px;bottom:-6px;width:10px;height:10px;background:#fff;border-radius:2px;cursor:nwse-resize}
+.sh{position:absolute;right:-8px;top:-8px;width:13px;height:13px;border-radius:50%;background:#ffd166;border:2px solid #fff;cursor:ns-resize}
+.cone{position:absolute;pointer-events:none;background:linear-gradient(to right,rgba(255,215,90,.32),rgba(255,215,90,0));border-radius:0 40% 40% 0}
+.cone.l{background:linear-gradient(to left,rgba(255,215,90,.32),rgba(255,215,90,0));border-radius:40% 0 0 40%}
+.cone.alert{background:linear-gradient(to right,rgba(255,60,60,.5),rgba(255,60,60,0))}
+.cone.l.alert{background:linear-gradient(to left,rgba(255,60,60,.5),rgba(255,60,60,0))}
+.patrol{position:absolute;height:0;border-top:2px dashed rgba(255,107,74,.6);pointer-events:none}
+#player{position:absolute;width:30px;height:60px;background:#4f8cff;border:2px solid #cfe0ff;border-radius:6px 6px 2px 2px;z-index:3}
+#player::before{content:"";position:absolute;top:8px;width:6px;height:6px;background:#fff;border-radius:50%;right:5px}
+#player.flip::before{left:5px;right:auto}
+#player.crouch{border-radius:10px 10px 2px 2px}
+#player.crouch::before{top:5px}
+#player.ladder{background:#3a6fd8}
+#held{position:absolute;width:14px;height:14px;border:1px solid #fff;border-radius:3px;top:22px;right:-10px;display:none}
+#player.flip #held{left:-10px;right:auto}
+#proj{position:absolute;width:12px;height:12px;border-radius:50%;margin:-6px 0 0 -6px;border:1px solid #fff;z-index:4;display:none}
+#aimsvg{position:absolute;left:0;top:0;pointer-events:none;z-index:4;overflow:visible}
+#bubs{position:absolute;inset:0;pointer-events:none;z-index:6}
+.bub{position:absolute;transform:translate(-50%,-100%);background:#fff;color:#111;border-radius:9px;padding:5px 9px;width:max-content;max-width:280px;font-size:13px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.bub::after{content:"";position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:#fff}
+.bub.pic{display:flex;gap:5px;padding:5px}
+.tile{border:2px dashed #999;border-radius:6px;min-width:46px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;padding:2px 5px;background:#f3f3f3;font-weight:600}
+.tile i{width:18px;height:18px;border-radius:3px;border:1px solid rgba(0,0,0,.3)}
+.tile.big span{font-size:22px}
+#flash{position:absolute;inset:0;background:rgba(255,0,0,.25);pointer-events:none;display:none;z-index:7}
+#hud{display:none;gap:6px;align-items:center;padding:6px 8px;background:var(--panel);border-top:1px solid var(--line);min-height:52px;flex-wrap:wrap}
+.play #hud{display:flex}
+.slot{min-width:70px;height:38px;border:1px solid var(--line);border-radius:4px;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 8px;cursor:pointer;background:#30343c;font-size:12px}
+.slot.sel{border-color:#fff;background:var(--acc)}
+.slot i{width:12px;height:12px;border-radius:2px;display:inline-block}
+.slot small{color:var(--mut);margin-right:2px}
+#prompt{margin-left:auto;color:#fff;font-weight:600}
+#keys{color:var(--mut);font-size:11px;width:100%}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:10px}
+aside h3{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+aside h3:first-child{margin-top:0}
+.row{display:grid;grid-template-columns:100px 1fr;gap:6px;align-items:center;margin-bottom:5px}
+.row label{color:var(--mut)}
+.row input:not([type=checkbox]),.row select{width:100%}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.grid4 input{width:100%}
+.rule{border:1px solid var(--line);border-radius:5px;padding:6px;margin-bottom:6px;background:#2b2e35}
+.rule .hd{display:flex;gap:4px;margin-bottom:4px}
+.rule .hd select{flex:1;min-width:0}
+.rule input,.rule select{width:100%;margin-bottom:4px}
+.help{color:var(--mut);font-size:12px;line-height:1.5}
+.help code{color:#e5c07b;font-family:Consolas,monospace}
+.itm{border:1px solid var(--line);border-radius:5px;padding:5px;margin-bottom:5px}
+.itm .it{display:flex;gap:4px;margin-bottom:4px;align-items:center}
+.itm .it input{flex:1;min-width:0}
+.itm .it input[type=color]{flex:0 0 30px;padding:0;height:24px}
+.itm label{color:var(--mut);margin-right:10px}
+#log{font-family:Consolas,monospace;font-size:11px;max-height:260px;overflow:auto;background:#1b1d22;padding:6px;border-radius:4px}
+#log div{border-bottom:1px solid #2a2d33;padding:2px 0}
+#log .w{color:var(--warn)}
+.flag{display:flex;align-items:center;gap:6px;margin-bottom:2px}
+#endov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9}
+#endov>div{background:var(--panel);padding:24px 30px;border-radius:8px;text-align:center;font-size:16px;max-width:420px}
+#endov button{margin-top:14px}
+/* V3 editor layout */
+:root{--bg:#10151e;--panel:#1b2331;--line:#344155;--text:#e4ebf5;--mut:#96a7bc;--acc:#68a8ef;--warn:#ef8a85}
+body{font:13px system-ui,"Segoe UI",sans-serif}
+button,select,input,textarea{background:#242f40;border:1px solid #3b4a60;border-radius:6px;padding:7px 9px;min-width:0}
+input[type=checkbox]{accent-color:var(--acc);padding:0}
+button{transition:background .15s,border-color .15s}
+button:hover:not(:disabled){background:#33435a}
+button.on,button.primary{background:#3576bf;border-color:#639ff0;color:white;font-weight:650}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #85b9ff;outline-offset:2px}
+header{padding:10px 14px;gap:12px;box-shadow:0 2px 12px #0004;z-index:8}
+.brand{display:flex;align-items:center;gap:10px;margin-right:14px;min-width:185px}
+.brandMark{display:grid;place-items:center;background:#7ebaed;color:#0d1b2e;height:38px;width:38px;font-size:25px;font-weight:900;border-radius:10px;font-style:italic}
+.brand strong{display:block;font-size:14px;letter-spacing:.5px}.brand strong span{color:#a0b7d2;font-weight:600}.brand small{display:block;color:var(--mut);font-size:11px;max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toolbarGroup{display:flex;gap:5px;align-items:center}.rightTools{margin-left:auto}
+main{grid-template-columns:230px minmax(0,1fr) 330px}
+#toolbox{background:#19212e;border-right:1px solid var(--line);padding:12px;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:0}
+.sideHeading{color:#9eb0c5;letter-spacing:1px;font-weight:650;font-size:11px;display:flex;justify-content:space-between;padding-top:4px}
+.sideHeading span{font-weight:400;letter-spacing:0}
+.sceneSelect{display:flex;gap:4px}.sceneSelect select{flex:1}
+#objects{min-height:100px;max-height:42%;overflow:auto;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.objectRow{display:flex;align-items:center;gap:7px;width:100%;text-align:left;background:transparent;border:1px solid transparent;padding:7px 5px}
+.objectRow.active{background:#274566;border-color:#5480b4}.typeDot{width:9px;height:9px;border-radius:3px;flex:none}
+.objectRow span:nth-child(2){overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}.objectRow small{font-size:10px;color:#91a5bd;max-width:72px;overflow:hidden;text-overflow:ellipsis}
+#palette{display:grid;grid-template-columns:1fr 1fr;gap:5px;align-content:start}
+.pal{text-align:left;font-size:11px;line-height:1.3;min-height:38px;padding:6px 5px}
+.viewportBar{min-height:46px;padding:8px 12px;background:#19212c;display:flex;gap:6px;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
+#sceneInfo{font-weight:650;font-size:12px;color:#c8d7e9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.viewportRight{display:flex;gap:6px;align-items:center;flex:none}.viewportRight button{padding:4px 8px}.viewportRight label{display:flex;gap:3px;align-items:center}.viewportRight select{padding:3px}
+#zoomText{min-width:42px;text-align:center;font-variant-numeric:tabular-nums;color:var(--mut)}
+.objectiveBar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 12px;min-height:0;background:#202c3d;color:#c9d9e9;font-size:12px}
+.objectiveBar:not(:has(#objective:empty)){padding:8px 12px;border-bottom:1px solid #344155}
+#view{background:#0d131c;min-height:0}
+#scene{margin:50px 20px 25px;background-color:#233140;background-image:linear-gradient(#b5d1f00a 1px,transparent 1px),linear-gradient(90deg,#b5d1f00a 1px,transparent 1px);outline:1px solid #506176}
+.ground{background:#151f2b;border-top:2px solid #7b91a8}
+.obj>.lb{font-size:12px;background:#101720e8;border-radius:4px;padding:2px 5px}
+.obj.t-dogpost{border-radius:6px;border:2px dashed #ffcf78;background:#d4a54b40}
+.obj.t-partner{border-radius:6px}
+aside{background:#1b2331;padding:14px;scrollbar-width:thin}
+aside h3{margin:18px 0 8px;color:#9bb4d0;font-weight:700}
+.row{grid-template-columns:98px minmax(0,1fr);gap:7px;margin-bottom:7px}.rule{background:#222e3e;padding:9px;border-radius:8px}.rule .hd button{padding:4px 7px}.help{color:#aebed1}
+.statusbar{height:28px;display:flex;justify-content:space-between;align-items:center;padding:0 10px;gap:6px;color:#8da3bd;background:#141c28;border-top:1px solid var(--line);font-size:10px;overflow:hidden;white-space:nowrap}
+#saveStatus{color:#8bc9aa}.play .editOnly{display:none}.play #toolbox #palette{opacity:.5}
+#hud{padding:8px;gap:8px;max-height:160px;overflow:auto}.slot{background:#263850}.slot.sel{background:#35689f}#actorActions{display:flex;gap:6px;flex-wrap:wrap}
+#prompt{font-size:12px;margin-left:0;flex:1;text-align:right}
+#player,.actorAlt,.dogActor{position:absolute;z-index:4;border:2px solid #e7f1ff;border-radius:8px 8px 3px 3px}
+.actorAlt{width:30px;opacity:.85;border-style:dashed}
+#player::after,.actorAlt::after,.dogActor::after{content:attr(data-role);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:10px;letter-spacing:.1px;background:#0c1726e8;color:white;padding:2px 4px;border-radius:3px;margin-bottom:2px}
+.dogActor{width:34px;height:24px;background:#d8a75d;border-color:#fff1c0;border-radius:9px;box-shadow:7px -5px 0 -3px #d8a75d}
+.play .obj.t-guard[data-ai]::before{content:attr(data-ai);position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;font-size:9px;background:#162131;color:#ffba79;padding:2px 4px;border-radius:3px;margin-top:3px}
+.dogActor.holding{border-color:#70efad;box-shadow:0 0 12px #5fe9aa}
+dialog{width:min(620px,94vw);max-height:84vh;color:var(--text);background:#1b2739;border:1px solid #536b86;border-radius:12px;padding:0;box-shadow:0 25px 100px #0009;overflow:auto}
+dialog::backdrop{background:#060b14c9}
+.dialogHead{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:15px 18px}
+.dialogHead h2{font-size:17px;margin:0}.dialogHead button{padding:4px 9px}
+#dialogContent{padding:18px}.muted{color:var(--mut);font-size:12px;line-height:1.5}
+.levelGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.levelCard{text-align:left;padding:16px;display:flex;flex-direction:column;gap:8px;background:#23364d;min-height:112px}.levelCard strong{font-size:16px}.levelCard small{color:#9ab8d7}.levelCard span{font-size:12px;color:#c4d2e1}
+.checkRow{display:block;text-align:left;width:100%;margin:6px 0}.checkRow.error{border-color:#d47e78;color:#ffc1b9}.checkRow.warn{border-color:#a68c53;color:#f5d99b}.success{color:#91dfad;padding:12px;background:#18372f;border-radius:7px}
+.recipeEdit{padding:9px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px}
+.debugState{padding:8px;background:#26394d;border-radius:6px;margin:10px 0;font-size:12px}
+[hidden]{display:none!important}
+@media(max-width:1100px){main{grid-template-columns:190px minmax(0,1fr) 280px}header{gap:6px}.brand{min-width:140px;margin-right:3px}.brand small{max-width:155px}.toolbarGroup button{padding:6px}.rightTools{margin-left:0}.row{grid-template-columns:84px minmax(0,1fr)}}
+@media(max-width:760px){main{grid-template-columns:125px minmax(0,1fr) 210px}#toolbox{padding:6px}#palette{grid-template-columns:1fr}.viewportBar{flex-wrap:wrap}.row{display:block}.statusbar span+span{display:none}.levelGrid{grid-template-columns:1fr}}
+
+/* V4: viewport camera independent of world extents */
+#view{position:relative;overflow:hidden;isolation:isolate;touch-action:none;min-width:0;min-height:0;background-color:#111b27;outline:none;cursor:default}
+#viewportGrid{position:absolute;inset:0;pointer-events:none;--grid-size:50px;--grid-major:250px;--grid-x:0px;--grid-y:0px;--major-x:0px;--major-y:0px;background-image:linear-gradient(to right,#91b6d214 1px,transparent 1px),linear-gradient(to bottom,#91b6d214 1px,transparent 1px),linear-gradient(to right,#91b6d228 1px,transparent 1px),linear-gradient(to bottom,#91b6d228 1px,transparent 1px);background-size:var(--grid-size) var(--grid-size),var(--grid-size) var(--grid-size),var(--grid-major) var(--grid-major),var(--grid-major) var(--grid-major);background-position:var(--grid-x) 0,0 var(--grid-y),var(--major-x) 0,0 var(--major-y)}
+#scene{position:absolute;left:0;top:0;width:1px;height:1px;margin:0;outline:0;background:none;overflow:visible;transform-origin:0 0;pointer-events:none}
+#scene .obj{pointer-events:auto}
+#worldGround{position:absolute;left:0;right:0;bottom:0;background:#10182370;border-top:2px solid #8196aa;pointer-events:none}
+#worldGround::after{content:'Mặt đất tự động';position:absolute;right:12px;top:5px;color:#a3b7cb;font-size:10px}
+.worldAxis{position:absolute;pointer-events:none;opacity:.72}
+#worldAxisX{width:100%;left:0;height:1px;background:#e27b7566}
+#worldAxisY{height:100%;top:0;width:1px;background:#65b8ad66}
+.play #originLabel,.play #worldAxisX,.play #worldAxisY{display:none}
+#view.panning,#view.panTool{cursor:grab}#view.panning,#view.panning .obj{cursor:grabbing!important}
+#view.drawTool,#view.drawTool .obj{cursor:crosshair!important}
+#drawPreview{position:absolute;border:2px dashed #91dab4;background:#73c89f30;pointer-events:none;z-index:12}
+#drawSize{position:absolute;bottom:100%;left:0;white-space:nowrap;background:#182f2b;border:1px solid #408b70;color:#b3eed4;padding:3px 5px;border-radius:4px;font-size:10px;font-variant-numeric:tabular-nums}
+.sceneTools{display:flex;gap:4px;align-items:center}
+.sceneTools button{font-size:11px;white-space:nowrap}
+.sceneOverlay{position:absolute;left:12px;top:12px;padding:8px 10px;border:1px solid #43536a;border-radius:7px;background:#111c2ae9;pointer-events:none;z-index:10;min-width:112px;font:11px ui-monospace,Consolas,monospace;color:#d6dfed}
+.axisLegend{display:flex;gap:12px;align-items:center;margin-bottom:4px}
+.axisX{color:#ed9d91}.axisY{color:#81d2c2}
+#worldMode{font-size:10px;color:#97adc6;margin-top:3px;font-family:system-ui}
+#sceneGuide{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);max-width:calc(100% - 25px);width:max-content;white-space:normal;text-align:center;border:1px solid #43536a;border-radius:7px;padding:7px 10px;background:#111c2ad9;color:#9eb4cc;font-size:10px;pointer-events:none;z-index:10}
+#aimsvg{width:1px;height:1px;overflow:visible}
+#bubs{inset:auto;left:0;top:0;width:1px;height:1px;overflow:visible}
+#flash{position:absolute;inset:0;z-index:15}
+#scene .obj .rh,#scene .obj .sh{display:none}
+#scene .obj.sel .rh,#scene .obj.sel .sh{display:block}
+.viewportBar{gap:4px;flex-wrap:wrap}.viewportRight{flex-wrap:wrap;justify-content:flex-end}
+#sceneInfo{min-width:90px;flex:1}
+@media(max-width:1100px){.viewportRight{gap:4px}.sceneTools button{padding:4px 5px}.viewportBar{padding:6px}}
+.objectRow.active{outline:1px solid #62a9ff}.editActions{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.originLabel{position:absolute;pointer-events:none;color:#9abcdc;font-size:10px;z-index:2}
+#player.moving{animation:stride .34s ease-in-out infinite alternate}
+#player.running{animation-duration:.17s}
+#player.climbing{animation:stride .22s ease-out}
+@keyframes stride{from{transform:skewX(-5deg) scaleY(.94)}to{transform:skewX(5deg)}}
+#player{transform-origin:center bottom}
+@media(prefers-reduced-motion:reduce){#player.moving,#player.climbing{animation:none}}
+.bub.goal{background:#ffe198}
+.bub.goal::after{border-top-color:#ffe198}
+.interact-key{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:2px 6px;background:#181d27;color:#fff;border:1px solid #fff;border-radius:4px;pointer-events:none;display:none}
+.near .interact-key{display:block}
+
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="brandMark">P</span><div><strong>Puzzle Lab</strong><small id="projectTitle">Dự án puzzle</small></div></div>
+  <div class="toolbarGroup"><button id="bEdit" class="on">Dựng màn</button><button id="bPlay">▶ Chơi thử</button><button id="bRestart" style="display:none">↺ Chơi lại</button></div>
+  <div class="toolbarGroup"><button id="bUndo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác">↶</button><button id="bRedo" title="Làm lại (Ctrl+Y)" aria-label="Làm lại">↷</button><button id="bCheck">✓ Kiểm tra</button></div>
+  <div class="toolbarGroup rightTools"><button id="bLevels">Thư viện màn</button><button id="bNew">Mới</button><button id="bImport">Nhập JSON</button><button id="bExport" class="primary">Xuất JSON</button></div>
+  <button id="bDemo" hidden>Demo</button><input type="file" id="fileIn" accept=".json" hidden>
+</header>
+<main>
+  <section id="toolbox">
+    <div class="sideHeading">HIERARCHY <span id="objCount"></span></div>
+    <div class="sceneSelect"><select id="sceneSel"></select><button id="bAddScene" title="Thêm scene">＋</button><button id="bDelScene" title="Xoá scene">−</button></div>
+    <button id="sceneSettings">⚙ Dự án &amp; Scene</button><input id="objSearch" placeholder="Tìm theo tên / ID"><select id="objType" aria-label="Lọc loại object"><option value="">Mọi loại object</option></select>
+    <div id="objects"></div>
+    <div class="sideHeading">THÊM OBJECT</div>
+    <input id="paletteSearch" placeholder="Tìm loại object">
+    <div id="palette"></div>
+  </section>
+  <div id="left">
+    <div class="viewportBar"><span id="sceneInfo"></span><div class="viewportRight"><span class="sceneTools editOnly"><button id="toolSelect" class="on" title="Chọn và sửa object (V)">↖ Chọn</button><button id="toolPan" title="Kéo camera (H)">✋ Pan</button><button id="toolPlatform" title="Vẽ sàn (P)">▰ Sàn</button></span><label id="trigWrap" style="display:none"><input type="checkbox" id="showTrig"> Trigger</label><label class="editOnly">Lưới <select id="snapGrid"><option value="10">10</option><option value="5">5</option><option value="20">20</option><option value="1">1</option><option value="0">Tắt</option></select></label><button id="zoomOut" title="Thu nhỏ" aria-label="Thu nhỏ">−</button><span id="zoomText">100%</span><button id="zoomIn" title="Phóng to" aria-label="Phóng to">＋</button><button id="zoomFit" title="Fit tất cả object (Home)">Fit</button><button id="zoomFocus" class="editOnly" title="Focus object (F)">Focus</button><button id="zoomOrigin" class="editOnly" title="Về gốc tọa độ">0,0</button></div></div>
+    <div class="objectiveBar"><span id="objective"></span><button id="bHint" hidden>Gợi ý</button></div>
+    <div id="view" tabindex="0" aria-label="Không gian scene 2D">
+      <div id="worldGround" aria-hidden="true"></div>
+      <div id="viewportGrid" aria-hidden="true"></div><div id="worldAxisX" class="worldAxis" aria-hidden="true"></div><span id="originLabel" class="originLabel">0,0</span><div id="worldAxisY" class="worldAxis" aria-hidden="true"></div>
+      <div id="scene"></div>
+      <div id="drawPreview" hidden><span id="drawSize"></span></div>
+      <div id="flash"></div>
+      <div class="sceneOverlay editOnly"><div class="axisLegend"><span class="axisY">↓ Y</span><span class="axisX">X →</span></div><div id="worldCoords">X 0 · Y 0</div><div id="worldMode"></div></div>
+      <div id="sceneGuide" class="editOnly">Cuộn: zoom · Chuột giữa/phải hoặc Space + kéo: pan · V: chọn · P: vẽ sàn · F: focus</div>
+    </div>
+    <div id="hud"><span id="inv" style="display:flex;gap:6px"></span><span id="actorActions"></span><span id="prompt"></span>
+      <span id="keys">A/D đi · W trèo/leo · S cúi/leo xuống · C cúi · E tương tác · F đẩy/kéo · R ném · Q bỏ đồ · G ghép đồ · Tab đổi nhân vật · B lệnh chó</span></div>
+    <div class="statusbar"><span id="saveStatus">Dự án cục bộ</span><span>Space + kéo: pan · Cuộn: zoom · Alt: bỏ snap · Ctrl+D: nhân bản</span></div>
+  </div>
+  <aside id="panel"></aside>
+</main>
+<dialog id="dialog"><div class="dialogHead"><h2 id="dialogTitle"></h2><button id="dialogClose" aria-label="Đóng">✕</button></div><div id="dialogContent"></div></dialog>
+<div id="endov"><div><div id="endText"></div><button id="endBtn">↺ Chơi lại</button> <button id="endEdit">✏️ Về chế độ dựng</button></div></div>
+
+<!-- RIPPLE_SCRIPT -->
+</body>
+</html>

@@ -19,6 +19,7 @@ input.bad{border-color:var(--warn)}
 textarea{width:100%;resize:vertical;font-family:Consolas,monospace;font-size:12px}
 main{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
 #left{position:relative;min-height:0;min-width:0;display:flex;flex-direction:column}
+.play #view{overflow:hidden;overflow-anchor:none}
 #view{flex:1;overflow:auto;background:#15171b}
 #scene{position:relative;margin:60px 20px 30px;outline:1px solid var(--line);background-color:#2a2e35;
   background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:50px 50px}
@@ -55,6 +56,16 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
 #player.flip::before{left:5px;right:auto}
 #player.crouch{border-radius:10px 10px 2px 2px}
 #player.crouch::before{top:5px}
+#player.moving{animation:stride .34s ease-in-out infinite alternate}
+#player.running{animation-duration:.17s}
+#player.climbing{animation:stride .22s ease-out}
+@keyframes stride{from{transform:skewX(-5deg) scaleY(.94)}to{transform:skewX(5deg)}}
+#player{transform-origin:center bottom}
+@media(prefers-reduced-motion:reduce){#player.moving,#player.climbing{animation:none}}
+.bub.goal{background:#ffe198}
+.bub.goal::after{border-top-color:#ffe198}
+.interact-key{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:2px 6px;background:#181d27;color:#fff;border:1px solid #fff;border-radius:4px;pointer-events:none;display:none}
+.near .interact-key{display:block}
 #player.ladder{background:#3a6fd8}
 #held{position:absolute;width:14px;height:14px;border:1px solid #fff;border-radius:3px;top:22px;right:-10px;display:none}
 #player.flip #held{left:-10px;right:auto}
@@ -159,6 +170,8 @@ const NO_RULES = ['player','label','platform','ladder','lowceil','cover'];
 const NOT_NEAR = ['player','trigger','label','ladder','platform','lowceil','cover'];
 const SOLID = ['blocker','lowceil','crate'];
 const RANGE=40, PW=15, STAND=60, CROUCH=30, GR=1800, TG=1400, MAXT=600, CLIMB=80;
+const clamp = (value,min,max) => Math.min(max,Math.max(min,value));
+const setting = (value,fallback,min,max) => num(value) && Number.isFinite(+value) ? clamp(+value,min,max) : fallback;
 const KEY = 'vh-puzzle-sandbox-v2';
 
 function demo(){
@@ -168,6 +181,8 @@ function demo(){
       {id:'pliers',name:'Kìm cắt',color:'#c0c0c0'},
       {id:'bread',name:'Bánh mì',color:'#e5a050'},
       {id:'rock',name:'Hòn đá',color:'#8d8d8d',throwable:true,consume:false},
+      {id:'practice_key',name:'Chìa thử',color:'#ffcc55'},
+      {id:'practice_pebble',name:'Sỏi thử',color:'#a9b6ce',slingshot:true,throwable:true,noiseRadius:320},
     ],
     scenes:[
       {id:'trench',name:'Chiến hào',width:2500,height:520,groundY:460,objects:[
@@ -194,6 +209,23 @@ function demo(){
         {id:'guard1',type:'guard',name:'Lính gác',x:2100,y:396,w:36,h:64,dir:'left',range:430,speed:70,wait:1.5,hear:450,patrolA:'',patrolB:'',watchIf:'',rules:[
           {on:'spot',cond:'',fx:'say @guard1 Ai đó!'}]},
       ]},
+      {id:'mechanics',name:'Thử cơ chế M01–M10',width:1700,height:560,groundY:460,climbMax:30,autoStand:true,objects:[
+        {id:'test_start',type:'player',x:60,y:400,w:30,h:60},
+        {id:'test_goal',type:'trigger',name:'Mục tiêu mở đầu',x:45,y:370,w:70,h:100,once:true,rules:[
+          {on:'enter',fx:'objective Chui qua trần thấp, trèo bậc và tìm ổ khóa.\nsound chime'}]},
+        {id:'test_tunnel',type:'lowceil',name:'S để cúi · W để đứng',x:180,y:360,w:130,h:65},
+        {id:'test_step',type:'blocker',name:'W để trèo',x:375,y:430,w:90,h:30},
+        {id:'test_key',type:'item',itemId:'practice_key',x:500,y:430,w:30,h:30},
+        {id:'test_lock',type:'hotspot',name:'Ổ khóa',x:595,y:405,w:50,h:55,interactRange:35,rules:[
+          {on:'use',item:'practice_key',fx:'take practice_key\nset practice_open\nobjectivepic practice_pebble + 🎯\nsound tap'}]},
+        {id:'test_gate',type:'blocker',name:'Cổng',x:675,y:340,w:25,h:120,showIf:'!practice_open'},
+        {id:'test_pebble',type:'item',itemId:'practice_pebble',showIf:'practice_open',x:735,y:430,w:30,h:30},
+        {id:'test_zoom',type:'trigger',name:'Camera vào/ra',x:710,y:350,w:270,h:130,rules:[
+          {on:'enter',fx:'zoom 1.3 7 865 410'}, {on:'exit',fx:'zoom 1 7'}]},
+        {id:'test_target',type:'hotspot',name:'Đích bắn / ném',x:1110,y:345,w:55,h:115,rules:[
+          {on:'hit',item:'practice_pebble',fx:'set practice_hit\nobjective 3 Đã trúng đích!\nsound chime'}]},
+        {id:'test_guard',type:'guard',name:'Lính nghe tiếng động',x:1350,y:396,w:36,h:64,dir:'right',hear:330,speed:70},
+      ]},
       {id:'bunker_in',name:'Trong hầm',width:1000,height:520,groundY:460,objects:[
         {id:'exit1',type:'door',name:'Ra chiến hào',x:60,y:370,w:50,h:90,target:'trench',targetX:1845,targetY:'',cond:'',locked:''},
         {id:'ramp1',type:'platform',name:'Dốc',x:300,y:460,w:260,h:14,slope:-100},
@@ -204,7 +236,7 @@ function demo(){
     ]
   };
 }
-function blank(){ return {singleItem:true,items:[],scenes:[{id:'scene1',name:'Scene 1',width:1600,height:520,groundY:460,objects:[{id:'start1',type:'player',x:70,y:400,w:30,h:60}]}]}; }
+function blank(){ return {singleItem:true,items:[],scenes:[{id:'scene1',name:'Scene 1',width:1600,height:520,groundY:460,climbMax:30,objects:[{id:'start1',type:'player',x:70,y:400,w:30,h:60}]}]}; }
 
 // ================= DỮ LIỆU / LƯU =================
 let P = load() || demo();
@@ -243,6 +275,7 @@ function geom(o){ const p = S && S.pos[o.id]; return p ? {x:p.x, y:p.y, w:o.w, h
 function renderScene(){
   const sc = scene(), box = $('#scene');
   box.innerHTML = ''; divs = {};
+  box.style.zoom = mode==='play' ? S.camera.scale : '';
   box.style.width = sc.width+'px'; box.style.height = sc.height+'px';
   const g = el('div',{className:'ground'}); g.style.top = sc.groundY+'px'; box.append(g);
   for (const o of sceneObjs()){
@@ -269,6 +302,7 @@ function renderScene(){
         }
       }
     }
+    if (mode==='play' && !NOT_NEAR.includes(o.type)) d.append(el('kbd',{className:'interact-key',textContent:'E'}));
     if (mode==='edit'){
       d.append(el('span',{className:'idt',textContent:o.id}));
       if (o.showIf) d.classList.add('cond');
@@ -339,14 +373,32 @@ function select(id){
   if (id && divs[id]) divs[id].classList.add('sel');
   renderPanel();
 }
+function updatePointer(e){
+  S.screenMouse = {x:e.clientX,y:e.clientY};
+  mapPointer();
+}
+function mapPointer(){
+  if (!S.screenMouse) return;
+  const r = $('#scene').getBoundingClientRect();
+  S.mouse = {x:(S.screenMouse.x-r.left)/S.camera.scale, y:(S.screenMouse.y-r.top)/S.camera.scale};
+}
 $('#scene').addEventListener('mousedown', e => {
   if (mode==='edit' && e.target.id==='scene') select(null);
-  if (mode==='play' && S.aim && e.button===0){ e.preventDefault(); throwNow(); }
+  if (mode!=='play' || e.button!==0 || S.caught || S.proj || S.climb || S.ladder ||
+      performance.now()<S.cutsceneUntil || $('#endov').style.display==='flex') return;
+  updatePointer(e);
+  if (S.aim==='throw'){ e.preventDefault(); throwNow(); }
+  else if (itemDef(heldItem())?.slingshot){
+    e.preventDefault();
+    S.pull = S.screenMouse; S.aim = 'sling'; S.grab = null; S.vx = 0;
+    renderBubbles();
+  }
 });
-$('#scene').addEventListener('mousemove', e => {
-  if (mode!=='play' || !S) return;
-  const r = $('#scene').getBoundingClientRect();
-  S.mouse = {x:e.clientX-r.left, y:e.clientY-r.top};
+addEventListener('mousemove', e => { if (mode==='play') updatePointer(e); });
+addEventListener('mouseup', e => {
+  if (mode!=='play' || e.button!==0 || S.aim!=='sling') return;
+  updatePointer(e);
+  throwNow();
 });
 
 // ================= PANEL BÊN PHẢI =================
@@ -404,6 +456,13 @@ function renderObj(pn, o){
   if (o.type==='platform'){
     pn.append(row('Độ dốc (px)', inp(o.slope||0, v => o.slope=v, 'number', {id:'slopeIn'})));
     pn.append(note('Đầu phải cao hơn đầu trái bao nhiêu px: số <b>âm</b> = dốc lên về bên phải, số <b>dương</b> = dốc xuống. Hoặc kéo chấm vàng ở đầu phải.'));
+  }
+
+  if (!NOT_NEAR.includes(o.type)){
+    pn.append(row('Tầm tương tác (px)', inp(o.interactRange ?? RANGE, v => o.interactRange=v, 'number', {min:0})));
+  }
+  if (SOLID.includes(o.type)){
+    pn.append(row('Va chạm vật ném', sel([['bounce','Nảy'],['soft','Hấp thụ'],['hard','Nảy mạnh']], o.impact || 'bounce', v => o.impact=v)));
   }
   if (o.type==='item') pn.append(row('Vật phẩm', sel(itemOpts('—'), o.itemId||'', v => o.itemId=v)));
   if (o.type==='door'){
@@ -471,6 +530,11 @@ function cheat(){
   <b>Lệnh</b> (mỗi dòng một lệnh):<br>
   <code>say [@id] Câu thoại</code> bong bóng chữ (mặc định trên đầu người chơi)<br>
   <code>pic [@id] bread + ?</code> bong bóng hình (mặc định trên chính object). Mỗi phần cách nhau bởi <code>+</code> là một ô hình: id/tên vật phẩm thì vẽ ô vật phẩm, chữ khác (<code>?</code> <code>!</code> <code>đói</code>…) thì vẽ ô chữ<br>
+
+  <code>objective [giây] Nội dung</code> · <code>objectivepic [giây] item + ?</code> · <code>objective</code> để ẩn<br>
+  <code>zoom tỉ-lệ [tốc-độ] [x] [y]</code> mặc định theo người chơi · <code>zoom 1</code> trở về bình thường<br>
+  <code>sound chime</code> phát tiếng báo · <code>sound tap</code> phát tiếng gõ<br>
+  <code>cutscene giây [Nội dung]</code> tạm dừng điều khiển, có thể dùng cùng <code>zoom</code> và <code>sound</code><br>
   <code>set flag</code> / <code>unset flag</code><br>
   <code>give item</code> / <code>take item</code><br>
   <code>hide</code> ẩn chính nó · <code>hide id</code> / <code>show id</code><br>
@@ -491,6 +555,16 @@ function renderSceneProps(pn){
   pn.append(row('Cao', inp(sc.height, v => sc.height=Math.max(200,v), 'number')));
   pn.append(row('Mặt đất Y', inp(sc.groundY, v => sc.groundY=v, 'number')));
 
+
+  pn.append(H('Điều khiển'));
+  for (const [key,label,value] of [
+    ['speed','Đi (px/s)',240], ['runSpeed','Chạy với Shift (px/s)',340],
+    ['crouchSpeed','Đi cúi (px/s)',110],
+    ['accel','Gia tốc (px/s²)',1800], ['climbMin','Bậc thấp nhất (px)',8],
+    ['climbMax','Bậc cao nhất (px)',CLIMB], ['climbReach','Tầm trèo (px)',20]
+  ]) pn.append(row(label, inp(sc[key] ?? value, v => sc[key]=v, 'number', {min:0})));
+  pn.append(row('Tự đứng khi thoát trần thấp', chk(sc.autoStand, v => sc.autoStand=v)));
+
   pn.append(H('Danh sách vật phẩm'));
   P.items.forEach((it,idx) => {
     const idIn = inp(it.id, (v,i) => {
@@ -502,7 +576,12 @@ function renderSceneProps(pn){
         inp(it.name, v => it.name=v, 'text', {title:'tên hiển thị'}),
         el('button',{textContent:'✕',onclick:()=>{ P.items.splice(idx,1); save(); renderAll(); }})),
       el('label',{}, chk(it.throwable, v => { it.throwable=v; }), ' ném được'),
-      el('label',{}, chk(it.consume, v => { it.consume=v; }), ' mất khi ném')));
+
+      el('label',{}, chk(it.consume, v => { it.consume=v; }), ' mất khi ném/bắn'),
+      el('label',{}, chk(it.slingshot, v => { it.slingshot=v; }), ' đạn ná thun'),
+      row('Tầm (px)', inp(it.throwRange ?? MAXT, v => it.throwRange=v, 'number', {min:1})),
+      row('Lực bắn tối đa (px/s)', inp(it.slingForce ?? 950, v => it.slingForce=v, 'number', {min:1})),
+      row('Bán kính tiếng động (px)', inp(it.noiseRadius, v => it.noiseRadius=v, 'text', {placeholder:'trống = theo lính gác'}))));
   });
   pn.append(el('button',{textContent:'＋ Thêm vật phẩm',onclick:()=>{
     let n=1; while(P.items.some(i=>i.id==='item'+n)) n++;
@@ -568,7 +647,14 @@ function startPos(sid){
   const sc = sceneById(sid), p = sc?.objects.find(o=>o.type==='player');
   return p ? {x:p.x+p.w/2, y:p.y+p.h} : {x:60, y:sc?.groundY ?? 400};
 }
-function transient(){ return {vy:0,crouch:false,ladder:null,grab:null,aim:false,proj:null,inside:{},bubbles:{},caught:false,spotT:0,near:null,needCP:false,cv:{},mouse:null}; }
+function transient(){
+  return {
+    vx:0,vy:0,running:false,climb:null,standPending:false,crouch:false,
+    objective:null,cutsceneUntil:0,camera:{scale:1,target:1,rate:6,x:null,y:null},
+    ladder:null,grab:null,aim:false,proj:null,pull:null,inside:{},bubbles:{},
+    caught:false,spotT:0,near:null,needCP:false,cv:{},mouse:null,screenMouse:null
+  };
+}
 function initGuards(){
   for (const o of sceneById(S.scene).objects) if (o.type==='guard' && !S.guards[o.id]){
     const d = o.dir==='right' ? 1 : -1;
@@ -577,23 +663,25 @@ function initGuards(){
   }
 }
 function cpSave(){
-  S.cp = JSON.stringify({scene:S.scene,px:S.px,py:S.py,dir:S.dir,inv:S.inv,sel:S.sel,flags:S.flags,vis:S.vis,fired:S.fired,pos:S.pos,spawned:S.spawned,guards:S.guards,nid:S.nid});
+  S.cp = JSON.stringify({scene:S.scene,px:S.px,py:S.py,dir:S.dir,inv:S.inv,sel:S.sel,flags:S.flags,vis:S.vis,fired:S.fired,pos:S.pos,spawned:S.spawned,guards:S.guards,nid:S.nid,inside:S.inside,objective:S.objective && {...S.objective,remaining:S.objective.until && Math.max(0,S.objective.until-performance.now())},camera:S.camera});
 }
 function restoreCP(){
   const keep = {cp:S.cp, log:S.log};
   S = Object.assign(S, transient(), JSON.parse(S.cp), keep);
+  if (S.objective?.until) S.objective.until = performance.now()+S.objective.remaining;
   log('↺ Về checkpoint');
   refresh();
 }
 function startPlay(){
   const sp = startPos(cur);
   S = Object.assign(transient(), {scene:cur, px:sp.x, py:sp.y, dir:1, inv:[], sel:null, flags:{}, vis:{}, fired:{}, pos:{}, spawned:[], guards:{}, nid:1, log:[]});
+  keys.clear();
   mode = 'play'; $('#endov').style.display='none';
   initGuards(); cpSave();
   log('▶ Bắt đầu tại '+sceneById(cur).name);
   renderAll();
 }
-function stopPlay(){ mode='edit'; S=null; $('#endov').style.display='none'; renderAll(); }
+function stopPlay(){ keys.clear(); mode='edit'; S=null; $('#endov').style.display='none'; renderAll(); }
 
 function goto(sid, x, y){
   if (!sceneById(sid)){ log('Không có scene "'+sid+'"', true); return; }
@@ -627,8 +715,10 @@ function renderBubbles(){
   const list = Object.entries(S.bubbles).map(([t,b]) => [t,b]);
   const n = S.near;
   if (n && n.nearPic && cond(n.nearPicIf) && !S.bubbles[n.id] && !S.aim) list.push([n.id,{kind:'pic',text:n.nearPic}]);
+  if (S.objective && !S.bubbles.player && !S.aim) list.push(['player',S.objective]);
   for (const [t,b] of list){
     const d = el('div',{className:'bub'+(b.kind==='pic'?' pic':'')});
+    d.classList.toggle('goal', b===S.objective);
     d.dataset.t = t;
     if (b.kind==='pic') d.append(...picTiles(b.text)); else d.textContent = b.text;
     layer.append(d);
@@ -660,6 +750,32 @@ function exec(fx, self){
         let tg = cmd.toLowerCase()==='say' ? 'player' : (self?.id || 'player'), txt = arg;
         const m = arg.match(/^@(\S+)\s*(.*)$/); if (m){ tg = m[1]; txt = m[2]; }
         bubble(tg, cmd.toLowerCase(), txt); log((cmd.toLowerCase()==='say'?'💬 ':'🖼 ')+(tg!=='player'?tg+': ':'')+txt); break; }
+
+      case 'objective': case 'objectivepic': {
+        const timed = num(rest[0]);
+        const text = timed ? rest.slice(1).join(' ') : arg;
+        const seconds = timed ? setting(rest[0],0,0,3600) : 0;
+        S.objective = text ? {kind:cmd.toLowerCase()==='objectivepic' ? 'pic' : 'say', text, until:seconds ? performance.now()+seconds*1000 : 0} : null;
+        break;
+      }
+      case 'zoom': {
+        const camera = S.camera;
+        camera.target = setting(rest[0],1,.5,2.5);
+        camera.rate = setting(rest[1],6,.2,30);
+        camera.x = num(rest[2]) ? +rest[2] : null;
+        camera.y = num(rest[3]) ? +rest[3] : null;
+        break;
+      }
+      case 'sound': playCue(arg); break;
+      case 'cutscene': {
+        const seconds = setting(rest[0],2,.1,30);
+        S.cutsceneUntil = performance.now()+seconds*1000;
+        S.vx = 0;
+        keys.clear();
+        if (S.aim) cancelAim();
+        if (rest.length>1) bubble('player','say',rest.slice(1).join(' '),seconds*1000);
+        break;
+      }
       case 'set': S.flags[arg]=true; log('⚑ set '+arg); break;
       case 'unset': delete S.flags[arg]; log('⚑ unset '+arg); break;
       case 'give': giveItem(arg); break;
@@ -700,6 +816,7 @@ function removeItem(id){ S.inv = S.inv.filter(i=>i!==id); if (S.sel===id) S.sel=
 function pickup(o){
   if (!o.itemId){ log('Vật phẩm "'+o.id+'" chưa chọn loại', true); return; }
   if (S.spawned.includes(o)) S.spawned = S.spawned.filter(x=>x!==o); else S.vis[o.id]=false;
+  if (P.singleItem && heldItem()===o.itemId) dropHeld(o.itemId);
   giveItem(o.itemId);
   bubble('player','pic',o.itemId,1400);
   refresh();
@@ -786,14 +903,19 @@ function ladderAvail(up){
 }
 function findClimb(){
   if (S.crouch || S.grab || S.ladder) return null;
+  const sc = scene();
+  const reachExtra = setting(sc.climbReach,20,0,200);
+  const min = setting(sc.climbMin,8,1,300);
+  const max = setting(sc.climbMax,CLIMB,min,300);
   let best = null;
   for (const s of surfaces()){
     if (s.x2-s.x1 < PW*2) continue;
-    const reach = S.dir>0 ? (s.x1 <= S.px+PW+20 && s.x2 >= S.px) : (s.x2 >= S.px-PW-20 && s.x1 <= S.px);
+    const reach = S.dir>0 ? (s.x1 <= S.px+PW+reachExtra && s.x2 >= S.px) : (s.x2 >= S.px-PW-reachExtra && s.x1 <= S.px);
     if (!reach) continue;
     const nx = Math.min(Math.max(S.px, s.x1+PW), s.x2-PW), y = surfY(s, nx);
-    if (y >= S.py-8 || y < S.py-CLIMB) continue;
-    if (!boxFree(nx, y-STAND, y)) continue;
+    if (S.py-y < min || S.py-y > max) continue;
+    if (!boxFree(nx, y-STAND, y) || !boxFree(S.px,y-STAND,y)) continue;
+    if (Math.abs(sweep(S.px-PW,S.px+PW,nx-S.px,y-STAND,y)- (nx-S.px)) > .01) continue;
     if (!best || y > best.y) best = {y, nx};
   }
   return best;
@@ -810,22 +932,61 @@ function crateAdj(){
   return null;
 }
 function setCrouch(v){
-  if (v){ S.crouch = true; S.grab = null; }
-  else if (S.crouch){ if (canStand()) S.crouch = false; else say0('Chỗ này thấp quá, không đứng dậy được.'); }
+  S.standPending = false;
+  if (v){ S.crouch = true; S.grab = null; S.vx = clamp(S.vx,-crouchSpeed(),crouchSpeed()); }
+  else if (S.crouch){
+    if (canStand()) S.crouch = false;
+    else {
+      S.standPending = !!scene().autoStand;
+      say0('Chỗ này thấp quá, không đứng dậy được.');
+    }
+  }
+}
+const crouchSpeed = () => setting(scene().crouchSpeed,110,1,600);
+
+let cueContext;
+function playCue(name){
+  if (!window.AudioContext || !['tap','chime'].includes(name)) return;
+  cueContext ||= new AudioContext();
+  if (cueContext.state==='suspended') cueContext.resume().catch(()=>{});
+  const osc = cueContext.createOscillator(), gain = cueContext.createGain();
+  const start = cueContext.currentTime, duration = name==='tap' ? .06 : .18;
+  osc.frequency.setValueAtTime(name==='tap' ? 340 : 660,start);
+  osc.frequency.exponentialRampToValueAtTime(name==='tap' ? 120 : 990,start+duration);
+  gain.gain.setValueAtTime(.001,start);
+  gain.gain.exponentialRampToValueAtTime(.07,start+.01);
+  gain.gain.exponentialRampToValueAtTime(.001,start+duration);
+  osc.connect(gain).connect(cueContext.destination);
+  osc.start(start); osc.stop(start+duration);
 }
 
 // ---- ném ----
 function throwOrigin(){ return {x:S.px + S.dir*8, y:S.py - playerH() + 12}; }
-function throwVel(o, t){
+function throwVel(o, t, range){
   let dx = t.x-o.x, dy = t.y-o.y, d = Math.hypot(dx,dy);
-  if (d > MAXT){ dx *= MAXT/d; dy *= MAXT/d; d = MAXT; }
+  if (d > range){ dx *= range/d; dy *= range/d; d = range; }
   const T = 0.4 + d/1000;
   return {vx: dx/T, vy: (dy - 0.5*TG*T*T)/T};
+}
+function aimedShot(){
+  const item = heldItem(), def = itemDef(item);
+  if (!S.mouse || (S.aim==='sling' ? !def?.slingshot : !def?.throwable)) return null;
+  const range = setting(def.throwRange,MAXT,1,3000);
+  const dx = (S.pull?.x-S.screenMouse?.x)/S.camera.scale;
+  const dy = (S.pull?.y-S.screenMouse?.y)/S.camera.scale;
+  const pull = Math.hypot(dx,dy);
+  if (S.aim==='sling' && !(pull>=6)) return null;
+  S.dir = (S.aim==='sling' ? dx : S.mouse.x-S.px) >= 0 ? 1 : -1;
+  const o = throwOrigin();
+  const power = setting(def.slingForce,950,1,2400)/Math.max(120,pull);
+  const v = S.aim==='sling' ? {vx:dx*power,vy:dy*power} : throwVel(o,S.mouse,range);
+  return {item,...o,...v,originX:o.x,range: S.aim==='sling' || num(def.throwRange) ? range : Infinity,skip:[]};
 }
 function projStep(p, dt){
   const sub = 4, h = dt/sub, sc = scene();
   for (let i=0; i<sub; i++){
     const oy = p.y; p.vy += TG*h; p.x += p.vx*h; p.y += p.vy*h;
+    if (Math.abs(p.x-p.originX)>p.range){ p.x=clamp(p.x,p.originX-p.range,p.originX+p.range); p.vx=0; }
     if (p.x<0 || p.x>sc.width){ p.x = Math.max(0, Math.min(sc.width, p.x)); p.vx = 0; }
     if (p.vy>0){ const s = landOn(p.x, oy, p.y); if (s){ p.y = s.y; return {type:'land', top:s.y}; } }
     for (const o of sceneObjs()){
@@ -834,7 +995,10 @@ function projStep(p, dt){
       if (p.x<g.x || p.x>g.x+o.w || p.y<g.y || p.y>g.y+o.h) continue;
       const rule = findRule(o, 'hit', p.item);
       if (rule) return {type:'hit', o, rule};
-      if (SOLID.includes(o.type)){ p.x -= p.vx*h; p.vx = -p.vx*0.25; p.skip.push(o.id); }
+      if (SOLID.includes(o.type)){
+        if (o.impact==='soft') return {type:'land',top:surfaceBelow(p.x,p.y)};
+        p.x -= p.vx*h; p.vx *= o.impact==='hard' ? -.65 : -.25; p.skip.push(o.id);
+      }
     }
     if (p.y > sc.height+200) return {type:'land', top:sc.groundY};
   }
@@ -844,36 +1008,45 @@ function startAim(){
   const it = heldItem();
   if (!it) return say0('Không cầm gì để ném.');
   if (!itemDef(it)?.throwable) return say0(itemName(it)+' không ném được.');
-  S.aim = !S.aim; S.grab = null;
+  if (S.proj || S.climb || S.ladder) return;
+  S.aim = 'throw'; S.pull = null; S.grab = null; S.vx = 0;
   if (!S.mouse) S.mouse = {x:S.px + S.dir*250, y:S.py-40};
   renderBubbles();
 }
-function throwNow(){
-  const it = heldItem(); if (!it || !S.mouse) return;
-  S.dir = S.mouse.x >= S.px ? 1 : -1;
-  const o = throwOrigin(), v = throwVel(o, S.mouse);
-  removeItem(it);
-  S.proj = {item:it, x:o.x, y:o.y, vx:v.vx, vy:v.vy, skip:[]};
-  S.aim = false; log('➶ ném '+itemName(it));
-  renderHud(); renderBubbles();
+function cancelAim(){
+  S.aim = false; S.pull = null;
+  renderBubbles();
 }
+function throwNow(){
+  const p = aimedShot(), sling = S.aim==='sling';
+  cancelAim();
+  if (!p || S.caught || S.proj) return;
+  removeItem(p.item);
+  S.proj = p;
+  log((sling?'➶ bắn ná ':'➶ ném ')+itemName(p.item));
+  renderHud();
+}
+
 function projEnd(ev){
   const p = S.proj; S.proj = null;
+  const sid = S.scene;
   if (ev.type==='hit'){
     log(`💥 trúng ${ev.o.id}`); exec(ev.rule.fx, ev.o);
   }
+  if (S.scene!==sid) return;
   const top = ev.type==='land' ? ev.top : surfaceBelow(p.x, p.y);
-  noise(p.x, top);
+  playCue('tap');
+  noise(p.x, top, setting(itemDef(p.item)?.noiseRadius,Infinity,0,3000));
   if (itemDef(p.item)?.consume) log(itemName(p.item)+' đã mất');
   else spawnDrop(p.item, p.x, top);
   refresh();
 }
-function noise(x, y){
+function noise(x, y, radius=Infinity){
   log('🔊 tiếng động tại x='+Math.round(x));
   for (const o of sceneObjs()){
     if (o.type!=='guard' || !isVis(o) || !cond(o.watchIf)) continue;
     const g = geom(o), G = S.guards[o.id];
-    if (Math.abs(g.x+o.w/2 - x) <= (+o.hear||400) && Math.abs(g.y+o.h - y) < 220){
+    if (Math.abs(g.x+o.w/2 - x) <= setting(o.hear,400,0,3000) && Math.abs(g.y+o.h - y) < 220 && Math.hypot(g.x+o.w/2-x,g.y+o.h-y) <= radius){
       G.st = 'investigate'; G.tx = x - o.w/2; bubble(o.id,'pic','?',1500);
       log('👂 '+o.id+' đi xem tiếng động');
     }
@@ -928,12 +1101,25 @@ function tick(now){
 }
 function step(dt){
   if (S.needCP){ S.needCP=false; cpSave(); }
+  if (performance.now()<S.cutsceneUntil){
+    updateDynamic(dt);
+    return;
+  }
   const sc = scene();
   const left = kd('a','arrowleft'), right = kd('d','arrowright'), up = kd('w','arrowup'), down = kd('s','arrowdown');
   const dir = (right?1:0) - (left?1:0);
+  S.running = !S.crouch && kd('shift') && !!dir;
 
   if (!S.caught){
-    if (S.ladder){
+    if (S.climb){
+      const c = S.climb;
+      c.t = Math.min(1,c.t+dt/.22);
+      const lift = 1-(1-Math.min(1,c.t*2))**2;
+      const across = Math.max(0,c.t*2-1);
+      S.py = c.fromY+(c.y-c.fromY)*lift;
+      S.px = c.fromX+(c.nx-c.fromX)*across;
+      if (c.t===1) S.climb = null;
+    } else if (S.ladder){
       const L = sceneObjs().find(o=>o.id===S.ladder), g = geom(L);
       S.py += ((down?1:0)-(up?1:0)) * 150 * dt;
       if (S.py <= g.y){ S.py = g.y; S.ladder = null; }
@@ -941,8 +1127,9 @@ function step(dt){
     } else if (!S.aim){
       const Lu = up && ladderAvail(true), Ld = down && ladderAvail(false);
       const L = Lu || Ld;
-      if (L && boxFree(geom(L).x+L.w/2, S.py-STAND, S.py)){ S.ladder = L.id; S.px = geom(L).x+L.w/2; S.crouch = false; S.grab = null; }
-      else if (dir && S.grab){
+      if (L && boxFree(geom(L).x+L.w/2, S.py-STAND, S.py)){ S.ladder = L.id; S.vx = 0; S.px = geom(L).x+L.w/2; S.crouch = false; S.grab = null; }
+      else if (S.grab){
+        S.vx = 0;
         const C = sceneObjs().find(o=>o.id===S.grab), g = geom(C);
         let dx = dir*100*dt;
         const dc = sweep(g.x, g.x+C.w, dx, g.y, g.y+C.h, C.id);
@@ -954,17 +1141,25 @@ function step(dt){
         if (dx){ S.px += dx; const f = follow(S.px, S.py, dx, C.id); if (f!==null) S.py = f; }
         S.dir = (g.x+C.w/2) > S.px ? 1 : -1;
         if (!supportAt(g.x+dx+C.w/2, ny+C.h, C.id)) S.grab = null;
-      } else if (dir){
-        S.dir = dir;
+      } else {
+        if (dir) S.dir = dir;
+        const speed = S.crouch ? crouchSpeed() : S.running
+          ? setting(sc.runSpeed,340,1,1200) : setting(sc.speed,240,1,900);
+        const target = dir*speed;
+        const dv = setting(sc.accel,1800,1,10000)*dt;
+        S.vx += clamp(target-S.vx,-dv,dv);
         const onGround = !!supportAt(S.px, S.py);
-        const dx = sweep(S.px-PW, S.px+PW, dir*(S.crouch?110:240)*dt, S.py-playerH(), S.py, null);
+        const wanted = S.vx*dt;
+        const dx = sweep(S.px-PW,S.px+PW,wanted,S.py-playerH(),S.py);
+        if (dx!==wanted) S.vx = 0;
         S.px += dx;
         if (onGround && dx){ const f = follow(S.px, S.py, dx); if (f!==null) S.py = f; }
       }
     }
   }
+  if (S.standPending && canStand()) setCrouch(false);
   // trọng lực người chơi
-  if (!S.ladder){
+  if (!S.ladder && !S.climb){
     if (!supportAt(S.px, S.py)){
       S.vy += GR*dt; let ny = S.py + S.vy*dt;
       const s = landOn(S.px, S.py, ny); if (s){ ny = s.y; S.vy = 0; }
@@ -999,16 +1194,24 @@ function step(dt){
     if (!inside && by!=='player') inside = sceneObjs().some(c => { if (c.type!=='crate'||!isVis(c)) return false; const k=geom(c), cx=k.x+c.w/2, b=k.y+c.h; return cx>=g.x && cx<=g.x+t.w && b>=g.y && b<=g.y+t.h+2; });
     if (inside && !S.inside[t.id]){
       S.inside[t.id] = true;
-      if (!(t.once && S.fired[t.id])){ S.fired[t.id] = true; runRule(t,'enter'); }
+      if (t.once && S.fired[t.id]) S.inside[t.id] = 'skip';
+      else { S.fired[t.id] = true; runRule(t,'enter'); }
       if (S.scene!==sc.id) break;
-    } else if (!inside && S.inside[t.id]){ delete S.inside[t.id]; runRule(t,'exit'); }
+    } else if (!inside && S.inside[t.id]){
+      const skipped = S.inside[t.id]==='skip';
+      delete S.inside[t.id];
+      if (!skipped) runRule(t,'exit');
+      if (S.scene!==sc.id) break;
+    }
+    if (performance.now()<S.cutsceneUntil) break;
   }
   // object gần nhất
   let best = null, bd = 1e9;
   if (!S.ladder && !S.caught) for (const o of sceneObjs()){
     if (NOT_NEAR.includes(o.type) || !isVis(o)) continue;
     const g = geom(o);
-    if (S.px < g.x-RANGE || S.px > g.x+o.w+RANGE) continue;
+    const range = setting(o.interactRange,RANGE,0,1000);
+    if (S.px < g.x-range || S.px > g.x+o.w+range) continue;
     if (g.y > S.py+5 || g.y+o.h < S.py-playerH()-15) continue;
     const d = Math.abs(S.px-(g.x+o.w/2)); if (d<bd){ bd=d; best=o; }
   }
@@ -1020,15 +1223,19 @@ function step(dt){
   // bong bóng hết hạn
   const nowT = performance.now(); let exp = false;
   for (const [k,b] of Object.entries(S.bubbles)) if (b.until < nowT){ delete S.bubbles[k]; exp = true; }
+  if (S.objective?.until && S.objective.until<=nowT){ S.objective=null; exp=true; }
   if (exp) renderBubbles();
-  updateDynamic();
+  updateDynamic(dt);
   if (S.logDirty && !document.activeElement?.closest?.('aside')){ S.logDirty=false; renderPanel(); }
 }
-function updateDynamic(){
+function updateDynamic(dt=0){
   const p = $('#player'); if (!p) return;
   const H = playerH();
   p.style.left = (S.px-PW)+'px'; p.style.top = (S.py-H)+'px'; p.style.height = H+'px';
   p.classList.toggle('flip', S.dir<0); p.classList.toggle('crouch', S.crouch); p.classList.toggle('ladder', !!S.ladder);
+  p.classList.toggle('moving', !S.caught && !S.climb && !S.ladder && Math.abs(S.vx)>3);
+  p.classList.toggle('running', S.running && Math.abs(S.vx)>3);
+  p.classList.toggle('climbing', !!S.climb);
   const h = $('#held'), it = heldItem();
   h.style.display = it ? 'block' : 'none'; if (it) h.style.background = itemDef(it)?.color || '#f2c14e';
   for (const o of sceneObjs()){
@@ -1044,19 +1251,30 @@ function updateDynamic(){
   const pr = $('#proj');
   if (S.proj){ pr.style.display='block'; pr.style.left=S.proj.x+'px'; pr.style.top=S.proj.y+'px'; pr.style.background=itemDef(S.proj.item)?.color||'#fff'; }
   else pr.style.display='none';
-  drawAim();
   positionBubbles();
-  const v = $('#view'), target = S.px - v.clientWidth/2;
-  if (Math.abs(v.scrollLeft-target) > 2) v.scrollLeft += (target - v.scrollLeft) * 0.2;
+  const v = $('#view'), camera = S.camera, world = $('#scene');
+  const mix = 1-Math.exp(-camera.rate*dt);
+  camera.scale += (camera.target-camera.scale)*mix;
+  if (Math.abs(camera.target-camera.scale)<.001) camera.scale=camera.target;
+  world.style.zoom = camera.scale;
+  const bounds=world.getBoundingClientRect(), viewport=v.getBoundingClientRect();
+  const left = bounds.left-viewport.left+v.scrollLeft + (camera.x ?? S.px)*camera.scale - v.clientWidth/2;
+  const top = camera.y===null && camera.scale===1 ? 0 : bounds.top-viewport.top+v.scrollTop + (camera.y ?? S.py-playerH()/2)*camera.scale-v.clientHeight/2;
+  const follow = dt ? 1-Math.exp(-14*dt) : 1;
+  const targetLeft = clamp(left,0,v.scrollWidth-v.clientWidth);
+  const targetTop = clamp(top,0,v.scrollHeight-v.clientHeight);
+  v.scrollLeft += Math.abs(targetLeft-v.scrollLeft)<3 ? targetLeft-v.scrollLeft : (targetLeft-v.scrollLeft)*follow;
+  v.scrollTop += Math.abs(targetTop-v.scrollTop)<3 ? targetTop-v.scrollTop : (targetTop-v.scrollTop)*follow;
+  mapPointer();
+  drawAim();
   const pt = promptText(); if ($('#prompt').textContent !== pt) $('#prompt').textContent = pt;
 }
 function drawAim(){
   const svg = $('#aimsvg'); if (!svg) return;
-  if (!S.aim || !S.mouse){ svg.innerHTML=''; return; }
+  const p = S.aim && aimedShot();
+  if (!p){ svg.innerHTML=''; return; }
   const sc = scene(); svg.setAttribute('width', sc.width); svg.setAttribute('height', sc.height);
-  S.dir = S.mouse.x >= S.px ? 1 : -1;
-  const o = throwOrigin(), v = throwVel(o, S.mouse);
-  const p = {item:heldItem(), x:o.x, y:o.y, vx:v.vx, vy:v.vy, skip:[]}, pts = [[o.x,o.y]];
+  const pts = [[p.x,p.y]];
   let ev = null;
   for (let i=0; i<240 && !ev; i++){ ev = projStep(p, 1/60); pts.push([p.x,p.y]); }
   const ns = 'http://www.w3.org/2000/svg';
@@ -1071,6 +1289,8 @@ function drawAim(){
 }
 function promptText(){
   if (S.caught) return '🚨 Bị phát hiện!';
+  if (performance.now()<S.cutsceneUntil) return 'Đang xem đoạn chuyển cảnh · Esc bỏ qua';
+  if (S.aim==='sling') return 'Kéo ngược hướng bắn · Thả chuột trái để bắn · Esc huỷ';
   if (S.aim) return 'Di chuột để ngắm · Click để ném · R/Esc huỷ';
   const a = [];
   if (S.near){
@@ -1083,6 +1303,7 @@ function promptText(){
   if (S.grab) a.push('F: thả'); else if (crateAdj()) a.push('F: nắm để đẩy/kéo');
   if (S.ladder || ladderAvail(true) || ladderAvail(false)) a.push('W/S: leo thang');
   else if (findClimb()) a.push('W: trèo lên');
+  if (itemDef(heldItem())?.slingshot) a.push('Kéo chuột trái: ná thun');
   if (S.crouch) a.push('đang cúi');
   return a.join('   ·   ');
 }
@@ -1174,7 +1395,7 @@ $('#showTrig').onchange = e => { showTrig = e.target.checked; renderScene(); };
 $('#sceneSel').onchange = e => { cur = e.target.value; selId=null; renderAll(); $('#view').scrollLeft=0; };
 $('#bAddScene').onclick = () => {
   const id = uid('scene'), gy = 460;
-  P.scenes.push({id,name:'Scene '+(P.scenes.length+1),width:1600,height:520,groundY:gy,objects:[{id:uid('start'),type:'player',x:70,y:gy-60,w:30,h:60}]});
+  P.scenes.push({id,name:'Scene '+(P.scenes.length+1),width:1600,height:520,groundY:gy,climbMax:30,objects:[{id:uid('start'),type:'player',x:70,y:gy-60,w:30,h:60}]});
   cur = id; selId=null; save(); renderAll();
 };
 $('#bDelScene').onclick = () => {
@@ -1202,20 +1423,26 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (mode==='play'){
     if (typing) return;
-    if (['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k)){ keys.add(k); e.preventDefault(); }
-    if (e.repeat || S.caught || $('#endov').style.display==='flex') return;
+    if (performance.now()<S.cutsceneUntil){
+      if (k==='escape') S.cutsceneUntil=0;
+      e.preventDefault();
+      return;
+    }
+    if (['a','d','w','s','shift','arrowleft','arrowright','arrowup','arrowdown'].includes(k)){ keys.add(k); e.preventDefault(); }
+    if (e.repeat || S.caught || S.climb || $('#endov').style.display==='flex') return;
+    if (S.aim && !['r','escape'].includes(k)) return;
     if ((k==='w'||k==='arrowup') && !S.ladder && !ladderAvail(true)){
       if (S.crouch) setCrouch(false);
-      else { const c = findClimb(); if (c){ S.px = c.nx; S.py = c.y; S.vy = 0; log('⤴ trèo lên'); } }
+      else { const c = findClimb(); if (c){ S.climb={...c,fromX:S.px,fromY:S.py,t:0}; S.vx=S.vy=0; log('⤴ trèo lên'); } }
     }
     if ((k==='s'||k==='arrowdown') && !S.ladder && !ladderAvail(false)) setCrouch(true);
     if (k==='c') setCrouch(!S.crouch);
     if (k==='e' || k===' '){ e.preventDefault(); if (!S.aim) interact(); }
     if (k==='f'){ if (S.grab) S.grab=null; else { const c = crateAdj(); if (c) S.grab = c.id; } }
-    if (k==='r'){ if (S.aim){ S.aim=false; renderBubbles(); } else startAim(); }
+    if (k==='r'){ if (S.aim){ cancelAim(); } else startAim(); }
     if (k==='q'){ const it = heldItem(); if (it){ dropHeld(it); refresh(); } }
     if (/^[1-9]$/.test(k) && !P.singleItem){ const id=S.inv[+k-1]; if (id){ S.sel = S.sel===id?null:id; renderHud(); } }
-    if (k==='escape'){ if (S.aim){ S.aim=false; renderBubbles(); } else { S.sel=null; renderHud(); } }
+    if (k==='escape'){ if (S.aim){ cancelAim(); } else { S.sel=null; renderHud(); } }
     return;
   }
   if (typing) return;
@@ -1224,7 +1451,7 @@ addEventListener('keydown', e => {
   if (e.ctrlKey && k==='z'){ e.preventDefault(); undo(); }
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
-addEventListener('blur', () => keys.clear());
+addEventListener('blur', () => { keys.clear(); if (S?.aim==='sling') cancelAim(); });
 
 renderAll();
 </script>

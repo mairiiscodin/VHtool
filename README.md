@@ -11,6 +11,8 @@ Tool chỉ có một file `index.html`, không cần cài gì.
 
 Lần đầu mở, tool có sẵn một **màn demo** dùng tất cả cơ chế. Nên chơi thử demo trước để nắm cách hoạt động.
 
+Trong project demo, chọn scene **Thử cơ chế M01–M10** rồi bấm **Chơi thử**. Đi sang phải, cúi qua trần thấp, trèo bậc, nhặt chìa và dùng lên ổ khóa. Nhặt sỏi rồi thử bắn ná hoặc ném tay vào đích. Hãy xuất JSON trước nếu cần bấm **Demo** để nạp lại project mẫu, vì nút này thay project đang mở.
+
 ---
 
 ## 1. Giao diện
@@ -188,7 +190,7 @@ Khối **Vùng kích hoạt** đặt trên sàn, **Ai kích hoạt** = Vật n�
 ### Nhiều tầng trong một scene
 - Đặt **Sàn tầng trên** ở độ cao mong muốn, đặt **Thang** sao cho đầu trên ngang mặt sàn và đầu dưới chạm mặt đất (hoặc sàn bên dưới).
 - **Sàn dốc**: chọn một sàn rồi kéo **chấm vàng** ở đầu phải lên/xuống, hoặc nhập **Độ dốc (px)** ở panel: số âm thì đầu phải cao hơn (dốc lên về bên phải), số dương thì dốc xuống. Nút **Dốc** trên thanh Thêm tạo sẵn một con dốc có chân chạm đất. Người chơi và thùng đi theo mặt dốc. Đi dưới mặt đất chui qua gầm dốc được, chỉ bước lên dốc từ phía chân dốc.
-- Người chơi trèo được lên chỗ cao **tối đa 80px** (bậc, thùng, mép tường) bằng W. Cao hơn thì phải có thang hoặc kê thùng.
+- Bấm **W** để trèo lên bậc, thùng hoặc mép tường trong giới hạn chiều cao và tầm trèo của scene. Với chỗ cao hơn, dùng thang hoặc kê thùng nếu chiều cao thùng nằm trong giới hạn trèo.
 - Đi ra khỏi mép sàn thì rơi xuống.
 - Cửa sang scene khác có thể đặt ở tầng trên: điền **Y chân đến** để người chơi xuất hiện đúng tầng.
 
@@ -252,12 +254,14 @@ pic bread + ?
 | Phím | Tác dụng |
 |---|---|
 | **A / D** (hoặc ← →) | Đi trái / phải |
+| **Shift + A / D** | Chạy trái / phải |
 | **W** (hoặc ↑) | Trèo lên chỗ cao, đứng dậy, leo thang lên |
 | **S** (hoặc ↓) | Cúi / bò, leo thang xuống |
 | **C** | Bật / tắt cúi |
 | **E** hoặc **Space** | Tương tác / dùng món đang cầm |
 | **F** | Nắm / thả vật nặng |
 | **R** | Ngắm ném. Click chuột để ném |
+| **Kéo chuột trái** | Khi cầm đạn ná thun, kéo ngược hướng bắn để xem đường ngắm chấm. Thả chuột để bắn |
 | **Q** | Bỏ món đang cầm xuống đất |
 | **1–9** | Chọn đồ (khi tắt chế độ cầm 1 món) |
 | **Esc** | Huỷ ngắm / bỏ chọn đồ |
@@ -273,6 +277,15 @@ Thanh dưới màn hình luôn gợi ý các phím đang dùng được ở vị
 - **Nhật ký**: mọi luật đã chạy, flag thay đổi, vật phẩm nhận/mất. Lỗi (lệnh sai, vật phẩm chưa khai báo…) hiện màu đỏ.
 
 Tick **hiện trigger** trên thanh công cụ để thấy các vùng kích hoạt khi chơi.
+
+### Cấu hình M01–M10
+
+- Bấm chỗ trống trong scene để chỉnh tốc độ đi, chạy, đi cúi, gia tốc và giới hạn trèo. Người chơi cao 60 px khi đứng và 30 px khi cúi. Khi bật **Tự đứng khi thoát trần thấp**, yêu cầu đứng bằng W dưới trần sẽ được thực hiện khi đủ khoảng trống. Scene mới dùng bậc tối đa 30 px. Scene cũ thiếu thiết lập giữ giới hạn 80 px.
+- Trigger ẩn khi chơi. **Chỉ 1 lần** cho phép một lượt vào/ra trong mỗi lần chơi, đồng thời ghi nhận với checkpoint. Để trống tùy chọn này để dùng lại mỗi lần đi vào vùng.
+- Trong luật, `objective 5 Tìm chìa khóa` hiện mục tiêu 5 giây, `objectivepic practice_key + ?` hiện ô hình cho đến khi đổi mục tiêu và `objective` xóa mục tiêu. Bong bóng nhặt đồ hoặc thoại tạm ưu tiên trên cùng vị trí.
+- Đặt `zoom 1.3 7 865 410` trong luật vào vùng để phóng tới 130%, tốc độ chuyển 7 và neo tại tọa độ X/Y 865/410. Bỏ tọa độ để camera bám người chơi. Dùng `zoom 1 7` trong luật ra vùng để thu về bình thường. Có thể ghép `sound chime` hoặc `sound tap` và `cutscene 2 Nhìn sang cổng` để phát tiếng báo và tạm khóa điều khiển 2 giây.
+- Điểm tương tác có ô **E** khi vào phạm vi của khối. Ở chế độ một slot, nhặt hoặc nhận món mới sẽ thả món cũ. Dùng luật **Khi dùng vật phẩm lên** để giao hoặc đặt món và `take id` để lấy món khỏi tay khi giao thành công.
+- Trong danh sách vật phẩm, bật riêng **ném được** và **đạn ná thun**. Có thể đặt tầm, lực bắn, bán kính tiếng động và việc tiêu hao. Vật cản có thể nảy, nảy mạnh hoặc hấp thụ cú chạm. Lính gác chỉ điều tra nếu cú rơi nằm trong cả bán kính của vật và tầm nghe của lính.
 
 ---
 
